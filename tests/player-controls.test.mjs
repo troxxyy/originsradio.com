@@ -100,6 +100,55 @@ test('an expired listing cannot be restarted from a stale tab', t => {
   assert.deepEqual(audio.assigned, [])
 })
 
+test('returning to an expired broadcast preserves the current archive and playhead', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now })
+  const { player, audio, snapshot } = setup(t)
+  player.setRadio(radio)
+  player.toggleSet(set)
+  audio.ready(180)
+  await Promise.resolve()
+  player.seekSet(set.id, 50)
+  // A background tab may receive a gesture before the schedule refreshes.
+  t.mock.timers.tick(90_000)
+  player.toggleRadio()
+  assert.equal(snapshot().radio, null)
+  assert.equal(snapshot().set.id, set.id)
+  assert.equal(audio.paused, false)
+  assert.equal(audio.currentTime, 90)
+  assert.equal(audio.playCount, 1)
+})
+
+test('a native resume restores archive controls without a Media Session handler', async t => {
+  const { player, audio, snapshot } = setup(t)
+  player.toggleSet(set)
+  await Promise.resolve()
+  player.pause()
+  audio.emit('playing') // stale event while the element is still paused
+  assert.equal(snapshot().phase, 'paused')
+  await audio.play()
+  audio.emit('playing')
+  assert.equal(snapshot().phase, 'playing')
+  player.toggleSet(set)
+  assert.equal(audio.paused, true)
+})
+
+test('a native pause while seeking keeps the loaded recording available for native resume', async t => {
+  const { player, audio, snapshot } = setup(t)
+  player.toggleSet(set)
+  audio.ready(180)
+  await Promise.resolve()
+  audio.position = 45
+  audio.emit('waiting')
+  audio.pause()
+  audio.emit('pause')
+  assert.equal(snapshot().phase, 'paused')
+  assert.equal(audio.src, '/resolved/a.mp3')
+  assert.equal(audio.currentTime, 45)
+  await audio.play()
+  audio.emit('playing')
+  assert.equal(snapshot().phase, 'playing')
+})
+
 test('archive playback wins until the listener returns to radio, then discards its position', async t => {
   const { player, audio, snapshot } = setup(t)
   player.setRadio(radio)

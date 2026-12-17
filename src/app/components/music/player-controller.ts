@@ -45,6 +45,7 @@ export interface PlayerState {
 
 const initial: PlayerState = { radio: null, set: null, phase: 'idle', elapsed: 0, duration: 0, error: null }
 const active = (state: PlayerState) => state.phase === 'playing' || state.phase === 'loading'
+const onAir = (radio: Broadcast, now: number) => radio.startsAt <= now && now < radio.endsAt
 const positive = (value?: number) => Number.isFinite(value) && value > 0 ? value : 0
 
 // One element belongs to the shared layout. Routes can request playback without
@@ -89,7 +90,10 @@ export function createPlayer(resolveUrl: (url: string) => string) {
   }
 
   function playing() {
-    if (audio?.paused || !active(state)) return
+    // Native media controls can resume a paused recording without calling play
+    // through our handler. A released or paused element may emit stale events.
+    if (!audio?.hasAttribute('src') || audio.paused || audio.ended || audio.error) return
+    if (!active(state) && !(state.phase === 'paused' && state.set)) return
     cancelTimeout()
     if (state.phase !== 'playing') update({ phase: 'playing' })
   }
@@ -111,10 +115,10 @@ export function createPlayer(resolveUrl: (url: string) => string) {
     }
   }
 
-  function start() {
+  function start(now = Date.now()) {
     const source = state.set ?? state.radio
     if (!source) return
-    if (!state.set && (Date.now() < state.radio.startsAt || Date.now() >= state.radio.endsAt)) {
+    if (!state.set && !onAir(state.radio, now)) {
       setRadio(null)
       return
     }
@@ -141,7 +145,9 @@ export function createPlayer(resolveUrl: (url: string) => string) {
 
   function pause() {
     if (!active(state)) return
-    const keepPosition = state.set && state.phase === 'playing'
+    // Some browsers emit waiting immediately before a native pause during a
+    // seek. Keep that loaded source for the device's own resume action.
+    const keepPosition = state.set && (state.phase === 'playing' || (audio?.paused && positive(audio.duration)))
     attempt++
     cancelTimeout()
     update({ phase: 'paused', error: null })
@@ -168,12 +174,14 @@ export function createPlayer(resolveUrl: (url: string) => string) {
 
   function toggleRadio() {
     if (!state.radio) return
+    const now = Date.now()
+    if (!onAir(state.radio, now)) return setRadio(null)
     if (state.set) {
       release()
       update({ ...initial, radio: state.radio })
     }
     if (active(state)) pause()
-    else start()
+    else start(now)
   }
 
   function toggleSet(set: PlayableSet) {
