@@ -2,7 +2,6 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import PageLayout from "@/components/layout/PageLayout";
-import Navigation from "@/components/Navigation";
 import SocialBubbles from "@/components/social/SocialBubbles";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useWebHaptics } from "web-haptics/react";
@@ -579,7 +578,6 @@ export default function AboutPage() {
       </div>
 
       <SocialBubbles />
-      <Navigation />
 
       <div className="fixed top-24 right-6 z-50">
         <motion.button

@@ -2,6 +2,10 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  async redirects() {
+    // Resolve the short URL before the legacy /[slug] artist lookup.
+    return [{ source: '/radio', destination: '/radio/schedule', permanent: true }]
+  },
   async headers() {
     return [{
       source: '/:path*',
