@@ -1,0 +1,80 @@
+.player {
+  position: fixed;
+  z-index: 200;
+  inset-inline: 0;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: auto;
+  width: min(720px, 100% - 32px);
+  padding: 7px;
+  color: #fafafa;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 30px;
+  background: rgb(15 15 18 / 92%);
+  backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 45%);
+}
+.row, .caption, .player button, .seek {
+  display: flex;
+  align-items: center;
+}
+.row { gap: 6px; }
+.player button {
+  flex: none;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  border-radius: 100px;
+  touch-action: manipulation;
+}
+.player button:disabled { opacity: .55; cursor: default; }
+.player button:hover:enabled { background: rgb(255 255 255 / 12%); }
+.player button.play { color: #111114; background: #fafafa; }
+.player button.play:hover:enabled { background: #dfdfe6; }
+.player :is(button, a, input):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  flex: 1;
+  min-width: 0;
+  padding-inline: 5px;
+  border-radius: 5px;
+}
+.title, .artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.caption { gap: 5px; font-size: 12px; line-height: 1.45; color: #c9c9d0; }
+a.info:hover .artist { text-decoration: underline; text-underline-offset: 3px; }
+.label { flex: none; font-size: 10px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; }
+.label[data-radio="true"], .player button.return { color: #86efc7; }
+.return span { display: none; }
+.seek {
+  padding-inline: 15px;
+  gap: 10px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #dcdce3;
+}
+.seek input { cursor: pointer; accent-color: white; flex: 1; min-width: 0; height: 25px; }
+.error {
+  margin: 3px 12px 6px;
+  font-size: 13px;
+  color: #ffd1df;
+  text-align: center;
+}
+@media (min-width: 640px) {
+  .player { bottom: calc(32px + env(safe-area-inset-bottom, 0px)); padding: 9px 12px; border-radius: 33px; }
+  .row { gap: 12px; }
+  .title { font-size: 15px; }
+  .return { padding-inline: 12px; font-size: 13px; }
+  .return span { display: inline; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin { animation: spin .9s linear infinite; }
+}
+@keyframes spin { to { transform: rotate(1turn); } }
