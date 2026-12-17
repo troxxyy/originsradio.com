@@ -19,12 +19,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/events`, lastModified: lastUpdated(projects) },
     { url: `${SITE_URL}/blog`, lastModified: lastUpdated(blogs) },
     { url: `${SITE_URL}/radio/schedule` },
+    { url: `${SITE_URL}/thisweek` },
     { url: `${SITE_URL}/anniversary` },
     { url: `${SITE_URL}/gocrazy` },
     ...artists.filter(artist => artist.slug).map(artist => ({ url: `${SITE_URL}/artists/${artist.slug}`, lastModified: lastUpdated([artist]) })),
     ...projects.filter(project => project.slug).map(project => ({ url: `${SITE_URL}/events/${project.slug}`, lastModified: lastUpdated([project]) })),
     ...blogs.filter(blog => blog.slug).map(blog => ({ url: `${SITE_URL}/blog/${blog.slug}`, lastModified: lastUpdated([blog]) })),
   ]
-  // Redirects, private routes and the paused Merch/This Week previews are omitted.
+  // Redirects, private routes and the paused Merch preview are omitted.
   return Array.from(new Map(pages.map(page => [page.url, page])).values())
 }

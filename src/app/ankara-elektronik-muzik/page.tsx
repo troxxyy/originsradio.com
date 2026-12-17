@@ -61,6 +61,9 @@ export default async function AnkaraMusicPage() {
               <Link href="/radio/schedule" className="inline-flex items-center gap-2 rounded-full bg-stone-100 px-6 py-3 text-sm font-semibold text-stone-950 transition-colors hover:bg-white">
                 <Radio className="h-4 w-4" aria-hidden="true" /> Radyo programı
               </Link>
+              <Link href="/thisweek?city=ankara" prefetch={false} className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-medium transition-colors hover:bg-white/10">
+                Ankara’da bu hafta <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
               <Link href="#sanatcilar" className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-medium transition-colors hover:bg-white/10">
                 Ankara’daki DJ’leri keşfet <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
