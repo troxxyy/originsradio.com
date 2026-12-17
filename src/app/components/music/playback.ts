@@ -33,10 +33,14 @@ const radioSnapshot = () => {
   return state.set ? null : state
 }
 
+const currentBroadcastId = () => player.getSnapshot().radio?.id ?? null
+
 export function useRadioPlayback() {
   // Programme listings do not need to re-render every second of an archive set.
   const state = useSyncExternalStore(player.subscribe, radioSnapshot, player.getServerSnapshot)
+  const radioId = useSyncExternalStore(player.subscribe, currentBroadcastId, () => null)
   return {
+    radioId,
     isPlaying: state?.phase === 'playing',
     isLoading: state?.phase === 'loading',
     error: state?.error ?? null,

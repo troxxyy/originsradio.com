@@ -54,13 +54,20 @@ export const getPublicBlog = async (slug: string) => {
   return blogs.find((blog) => blog.slug === slug) ?? null
 }
 
-const getCachedSchedule = unstable_cache(async (weekMondayIstanbul: string, weekMondayUtc: string) => {
-  return fetchWeeklyRadioSchedule(publicClient(), { weekMondayIstanbul, weekMondayUtc })
-}, ['public-radio-schedule-v1'], { revalidate: 60, tags: ['public-radio-schedule'] })
+const getCachedSchedule = unstable_cache(async (keys: ReturnType<typeof getRadioWeekKeys>) => {
+  return fetchWeeklyRadioSchedule(publicClient(), keys)
+}, ['public-radio-schedule-v2'], { revalidate: 60, tags: ['public-radio-schedule'] })
 
 export async function getPublicSchedule(): Promise<WeeklyScheduleSnapshot> {
-  const keys = getRadioWeekKeys()
-  return { ...keys, items: await getCachedSchedule(keys.weekMondayIstanbul, keys.weekMondayUtc), generatedAt: new Date().toISOString() }
+  const now = new Date()
+  const keys = getRadioWeekKeys(now)
+  const generatedAt = now.toISOString()
+  try {
+    return { ...keys, items: await getCachedSchedule(keys), generatedAt }
+  } catch {
+    // Keep failures out of the public data cache and let the browser retry.
+    return { ...keys, generatedAt, failed: true, items: [] }
+  }
 }
 
 export const getPublicProjects = unstable_cache(async (): Promise<PublicProject[]> => {
