@@ -24,3 +24,12 @@
 ## Release boundary
 
 Changes are pushed on a security-fix branch, not merged or deployed to production. Audit results describe the checked lockfiles at verification time; they are not a guarantee of application security or proof that deployed production dependencies have changed.
+
+## Follow-up on 18 December 2026
+
+The follow-up branch retains the November changes and refreshes the lockfiles against the current registry. The root project no longer installs unused i18next packages or the unused Rollup CommonJS plugin. ESLint 9 and its matching React Hooks plugin replace the older lint dependency chain. Only the generated Draco wrappers and the standalone scene build directories are newly excluded from site lint.
+
+- Compared with main at `8a0279c`, npm audit went from 27 entries to zero in the root project and from four to zero in each Spline example. These are independent checks and can include the same advisory in multiple projects.
+- The clean install, 31 Node tests, typecheck and production build passed. Lint reported zero errors and 29 warnings including six obsolete suppression comments. Both standalone scenes built with bundle size warnings.
+- Checked 11 routes on the local production build in Chrome at 390 and 1440 pixels. All rendered with status 200. The artist profile still requested a missing legacy tracks table. The checks intercepted backend mutations and used no privileged credentials.
+- React 18 still triggers a deprecation warning in Next.js 16. A React major upgrade needs a separate compatibility check for the player and 3D dependencies.
