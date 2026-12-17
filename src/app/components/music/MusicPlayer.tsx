@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LoaderCircle, Pause, Play, Radio, RotateCw, Volume2, VolumeX } from 'lucide-react'
 import { useWebHaptics } from 'web-haptics/react'
@@ -18,7 +18,7 @@ function clock(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
 }
 
-export default function MusicPlayer() {
+export default function MusicPlayer({ children }: PropsWithChildren) {
   const audio = useRef<HTMLAudioElement>(null)
   const { registerAudioElement, setGlobalVolume } = useAudioVisualizer()
   const { trigger } = useWebHaptics()
@@ -100,16 +100,14 @@ export default function MusicPlayer() {
   }
 
   return (
-    <section id="radio-player" aria-label="Origins Radio player" className={styles.player}>
+    <section id="radio-player" aria-label="Origins Radio player" className={styles.player} data-glass-host={children ? "" : undefined}>
+      {children}
       <audio ref={audio} preload="none" muted={muted} crossOrigin="anonymous" />
       {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.row}>
-        <button type="button" className={styles.play} onClick={toggle} aria-label={action} title={action}
-          disabled={!source && (!retry || checking)}>
-          {loading || checking ? <LoaderCircle className={styles.spin} aria-hidden="true" size={19} />
-            : error || retry ? <RotateCw size={18} aria-hidden="true" />
-            : busy ? <Pause size={17} fill="currentColor" aria-hidden="true" />
-            : <Play size={17} fill="currentColor" aria-hidden="true" />}
+        <button type="button" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'}
+          title={muted ? 'Unmute' : 'Mute'}>
+          {muted ? <VolumeX size={19} aria-hidden="true" /> : <Volume2 size={19} aria-hidden="true" />}
         </button>
         {href ? (
           <Link href={href} prefetch={false} className={styles.info}>
@@ -123,9 +121,12 @@ export default function MusicPlayer() {
             <Radio size={19} aria-hidden="true" /> <span>Return to radio</span>
           </button>
         )}
-        <button type="button" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'}
-          title={muted ? 'Unmute' : 'Mute'}>
-          {muted ? <VolumeX size={19} aria-hidden="true" /> : <Volume2 size={19} aria-hidden="true" />}
+        <button type="button" className={styles.play} onClick={toggle} aria-label={action} title={action}
+          disabled={!source && (!retry || checking)}>
+          {loading || checking ? <LoaderCircle className={styles.spin} aria-hidden="true" size={19} />
+            : error || retry ? <RotateCw size={18} aria-hidden="true" />
+            : busy ? <Pause size={17} fill="currentColor" aria-hidden="true" />
+            : <Play size={17} fill="currentColor" aria-hidden="true" />}
         </button>
       </div>
 
