@@ -1,15 +1,11 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { addDays, cityNames, GUIDE_DAYS, istanbulDay, listedTimes, nameKey, searchKey, type Guide, type Night } from './guide'
+import { listingSource } from './sources'
 
 const API = 'https://turne-atlasi.vercel.app/api/v1/events'
 const PAGE_SIZE = 25
 const MAX_PAGES = 6
-const SOURCES = new Map([
-  ['bugece.co', 'Bugece'], ['biletinial.com', 'Biletinial'], ['ist2do.com', 'ist2do'],
-  ['eventbook.ro', 'Eventbook'], ['khidi.ge', 'KHIDI'], ['drugstorebeograd.com', 'Drugstore'],
-  ['bilet.bg', 'Bilet.bg'],
-])
 
 const text = z.string().trim().min(1).max(400)
 const listing = z.object({
@@ -17,7 +13,7 @@ const listing = z.object({
   timeZone: z.string().min(1).max(64),
   localStart: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).nullable(),
   artists: z.array(text).max(100), genres: z.array(text).max(40),
-  sourceUrl: z.string().url().max(2048),
+  sourceUrl: z.string(),
 })
 const page = z.object({
   meta: z.object({
@@ -42,12 +38,8 @@ function readNight(input: unknown, first: string, last: string): Night | null {
   } catch {
     return null
   }
-  const url = new URL(sourceUrl)
-  const host = url.hostname.replace(/^www\./, '')
-  const label = SOURCES.get(host)
-  if (url.protocol !== 'https:' || !label || url.port || url.username || url.password) return null
-  // Drugstore posts its full programme on the venue homepage.
-  if (url.pathname === '/' && host !== 'drugstorebeograd.com') return null
+  const source = listingSource(sourceUrl)
+  if (!source) return null
 
   // Require agreement on venue, announced date, title and the billed names.
   // Different providers can still disagree about the time. Preserve both.
@@ -55,7 +47,7 @@ function readNight(input: unknown, first: string, last: string): Night | null {
     nameKey(item.title), item.artists.map(nameKey).sort()]
   const id = createHash('sha256').update(JSON.stringify(identity)).digest('hex').slice(0, 20)
   const { city, venue, title, date, timeZone, artists, genres } = item
-  return { city, venue, title, date, timeZone, artists, genres, id, sources: [{ url: url.href, label, start: localStart }] }
+  return { city, venue, title, date, timeZone, artists, genres, id, sources: [{ ...source, start: localStart }] }
 }
 
 function mergeListings(items: unknown[], first: string, last: string) {

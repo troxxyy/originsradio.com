@@ -41,8 +41,20 @@ export function addDays(day: string, amount: number) {
 }
 
 export function formatDay(day: string, lang: Language, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'tr-TR', { ...options, timeZone: 'UTC' })
+  const label = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'tr-TR', { ...options, timeZone: 'UTC' })
     .format(new Date(day + 'T00:00:00Z'))
+  // ICU versions disagree on the short British English month (Sep / Sept).
+  return lang === 'en' && options.month === 'short' ? label.replace(/\bSept\b/, 'Sep') : label
+}
+
+export function formatGuideUpdate(instant: string, lang: Language) {
+  // Joining the two parts ourselves avoids "at" vs "," on WebKit hydration.
+  const date = new Date(instant)
+  const day = formatDay(istanbulDay(date), lang, { day: 'numeric', month: 'short', year: 'numeric' })
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: GUIDE_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(date)
+  return day + ' · ' + clock
 }
 
 export function searchKey(text: string) {

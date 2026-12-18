@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, MapPin, Search, X } from 'lucide-react'
-import { formatDay, GUIDE_ZONE, guideUrl, istanbulDay, matchesNight, readFilters, type Filters, type Guide, type Night } from './guide'
+import { formatDay, formatGuideUpdate, guideUrl, istanbulDay, matchesNight, readFilters, type Filters, type Guide, type Night } from './guide'
 import { NightRow, OtherCities } from './GuideListings'
 import styles from './guide.module.css'
 
@@ -43,9 +43,7 @@ function GuideCredits({ guide, tr }: { guide: Guide; tr: boolean }) {
       {guide.updatedAt && <span>
         {tr ? 'Son tarama ' : 'Updated '}
         <time dateTime={guide.updatedAt}>
-          {new Intl.DateTimeFormat(tr ? 'tr-TR' : 'en-GB', {
-            day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: GUIDE_ZONE,
-          }).format(new Date(guide.updatedAt))} {tr ? 'TSİ' : 'Istanbul'}
+          {formatGuideUpdate(guide.updatedAt, tr ? 'tr' : 'en')} {tr ? 'TSİ' : 'Istanbul'}
         </time>
       </span>}
     </div>

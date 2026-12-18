@@ -9,7 +9,7 @@ async function load(name) {
   return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 }
 const { loadGuide } = await load('atlas')
-const { addDays, cityRoutes, guideUrl, istanbulDay, listedTimes, matchesNight, readFilters } = await load('guide')
+const { addDays, cityRoutes, formatDay, formatGuideUpdate, guideUrl, istanbulDay, listedTimes, matchesNight, readFilters } = await load('guide')
 
 const now = new Date('2026-12-17T22:00:00Z')
 const meta = { publishedAt: '2026-12-17T10:00:00Z', sourceUpdatedAt: '2026-12-17T09:30:00Z', stale: false }
@@ -29,6 +29,14 @@ test('the guide rolls at Istanbul midnight across years and leap days', () => {
   assert.equal(istanbulDay(new Date('2026-12-31T21:00:00Z')), '2027-01-01')
   assert.equal(addDays('2028-02-28', 1), '2028-02-29')
   assert.equal(addDays('2026-12-30', 6), '2027-01-05')
+})
+
+test('the guide has a stable short month and local timestamp across ICU versions', () => {
+  const instant = '2026-08-31T21:08:00.000Z'
+  assert.equal(formatGuideUpdate(instant, 'en'), '1 Sep 2026 · 00:08')
+  assert.equal(formatGuideUpdate(instant, 'tr'), '1 Eyl 2026 · 00:08')
+  assert.equal(formatDay('2026-09-18', 'en', { day: 'numeric', month: 'short' }), '18 Sep')
+  assert.equal(formatDay('2026-09-18', 'en', { month: 'long' }), 'September')
 })
 
 test('fetches one fixed public window and follows bounded pages, regardless of filters', async () => {
@@ -89,6 +97,8 @@ test('drops malformed dates, times, unknown publishers and unsafe links without 
   const badUrls = [
     'http://bugece.co/show', 'https://bugece.co.evil.test/show', 'https://bugece.co:123/show',
     'https://a:password@bugece.co/show', 'https://example.org/show', 'javascript:alert(1)', 'https://bugece.co/',
+    'https://bugece.co/show\r\nother', 'https://bugece.co/show%0aother', 'https://bugece.co/bad%',
+    'https:///bugece.co/test', 'https://bugece.co\\@elsewhere.example/show', 'https://bugece.co/' + 'a'.repeat(2048),
   ]
   const badFields = [
     ...badUrls.map(sourceUrl => ({ sourceUrl })), { date: '2026-12-17' }, { date: '2027-01-01' },
@@ -99,6 +109,10 @@ test('drops malformed dates, times, unknown publishers and unsafe links without 
   assert.deepEqual(guide.nights, sample.nights)
   const venue = await guideOf([{ ...example, sourceUrl: 'https://drugstorebeograd.com/', localStart: null }])
   assert.deepEqual(listedTimes(venue.nights[0]), [])
+  const city = await guideOf([{ ...example, sourceUrl: 'https://www.bugece.co/tr/şehir%20gecesi' }])
+  assert.deepEqual(city.nights[0].sources, [{
+    label: 'Bugece', url: 'https://www.bugece.co/tr/%C5%9Fehir%20gecesi', start: '23:15',
+  }])
 })
 
 test('coalesces exact billing across providers, keeping both conflicting times, URLs and genres', async () => {

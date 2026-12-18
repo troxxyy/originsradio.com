@@ -7,7 +7,7 @@
 - Sunucu [Turne Atlası’nın herkese açık etkinlik API’sine](https://turne-atlasi.vercel.app/api/v1/events) yalnızca `from`, `to`, `limit` ve `offset` gönderir. Şehir filtresi, arama ve dil API'ye iletilmez. Yeni anahtar veya veritabanı kurulumu gerekmez.
 - Tek pencere için en fazla altı sayfa, her sayfada 25 kayıt okunur. İstekler toplam 5,5 saniyelik süreyi paylaşır. Next.js her sayfayı 15 dakika arayla yeniden doğrular. Son tarama bilgisi, API'nin bildirdiği `sourceUpdatedAt` değeridir.
 - İlk sayfa okunamazsa yeniden deneme ve radyo bağlantıları gösterilir. Yayın kimliği veya toplam sayısı farklı ek sayfalar birleştirilmez. Eksik sayfalar, üst sınırı aşan sonuçlar ve geçersiz kayıtlar kısmi liste uyarısı verir. Son tarama bilinmiyorsa, 36 saati aştıysa veya kaynak eski veriyi işaretlediyse ayrıca uyarı gösterilir.
-- Editörler yeni bilet sağlayıcılarını eklerken `src/app/thisweek/atlas.ts` içindeki yayıncı listesine bakabilir. Yalnızca bilinen alan adlarındaki HTTPS bağlantıları açılır. Mekânın programı ana sayfada yayımlanıyorsa bu istisnayı ayrıca test edin.
+- Editörler yeni bilet sağlayıcılarını eklerken `src/app/thisweek/sources.ts` içindeki yayıncı listesine bakabilir. Yalnızca bilinen alan adlarındaki HTTPS bağlantıları açılır. Mekânın programı ana sayfada yayımlanıyorsa bu istisnayı ayrıca test edin.
 
 ## Eşleştirme ve bağlantılar
 
