@@ -37,6 +37,7 @@
   font: 400 clamp(2.5rem, 10vw, 3.75rem)/1 var(--font-newake), sans-serif;
   text-transform: uppercase;
   letter-spacing: -.025em;
+  color: rgb(248 245 241 / 84%);
   text-shadow: 0 2px 35px rgb(247 211 175 / 11%);
 }
 .subtitle {
@@ -60,7 +61,7 @@
   letter-spacing: .14em;
   text-transform: uppercase;
   font-weight: 500;
-  background-color: rgb(35 27 26 / 78%);
+  background-color: rgb(35 27 26 / 52%);
 }
 .station .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--or-quiet); }
 .station[data-onair="true"] .dot { background: var(--or-live); box-shadow: 0 0 12px #fa6c57aa; }
@@ -78,7 +79,7 @@
   width: fit-content;
   padding: 8px;
   border-radius: 48px;
-  background-color: rgb(37 30 28 / 68%);
+  background-color: rgb(37 30 28 / 50%);
 }
 .menu a {
   gap: 12px;
@@ -88,10 +89,11 @@
   font: 400 18px/1.5 var(--font-newake), sans-serif;
   text-transform: uppercase;
   letter-spacing: .035em;
+  color: var(--or-muted);
 }
 .menu svg, .social svg { width: 20px; height: 20px; flex: none; }
 .menu svg { color: var(--or-accent); }
-.menu a:hover, .menu a:focus-visible { background-color: rgb(255 240 222 / 12%); }
+.menu a:hover, .menu a:focus-visible { color: var(--or-text); background-color: rgb(255 240 222 / 10%); }
 .social { margin-top: 32px; gap: 16px; }
 .social a { width: 48px; height: 48px; color: var(--or-muted); border-radius: 50%; background-color: rgb(33 27 27 / 63%); }
 .social a:hover, .social a:focus-visible { color: var(--or-accent); }
