@@ -19,6 +19,12 @@ Gün, saat dilimi, şehir, mekân, başlık ve kadro aynıysa farklı kaynaklar 
 - `/thisweek?week=next&lang=en` ikinci yedi günü İngilizce açar.
 - `date=YYYY-MM-DD` bağlantıyı takvim gününe sabitler. Tarih pencereden çıkınca kullanıcıya bilgi verilir.
 
+## Planım ve takvim
+
+Dinleyici saatin altındaki yer imiyle en fazla 60 gece seçebilir. Tarayıcı yalnızca gece kimliklerini `origins-radio:thisweek-plan` anahtarında saklar. Açık sekmeler değişiklikleri paylaşır. Depolama kapalıysa seçimler sayfa yenilenene kadar o sekmede kalır. Rehberde geçici olarak görünmeyen bir gecenin kaydı silinmez. Seçimler paylaşılan bağlantıya veya sunucuya gitmez.
+
+Takvim dosyası cihazda hazırlanır. Duyuruda yazan saat mekânın saat diliminden UTC’ye çevrilir. Saat belirsizse, kaynaklar anlaşamıyorsa veya saat değişimi nedeniyle iki kez yaşanıyorsa gece planda kalır ve dosyaya girmez. Her kayıt başlangıç saatini bildiren kaynağa bağlanır. Bitiş saati tahmin edilmez. Dosya, indirildiği andaki bilgileri içerir ve sonradan kendiliğinden güncellenmez.
+
 ## Kontrol
 
 `npm test` dış ağa çıkmadan tarih değişimini, çok sayfalı sonuçları, bağlantı doğrulamasını, eşleştirmeyi ve filtreleri sınar. Üretim derlemesini yerelde çalıştırdıktan sonra `node scripts/audit_public_seo.mjs http://127.0.0.1:3100` komutunda portu sunucuya göre ayarlayın. JavaScript kapalıyken şehir formunu, gün bağlantılarını ve kaynaklara erişimi ayrıca kontrol edin.

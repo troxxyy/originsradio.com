@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowUpRight, ArrowRight, ChevronDown, Radio, Route } from 'lucide-react'
 import { cityRoutes, formatDay, guideUrl, listedTimes, nameKey, type Language, type Night } from './guide'
+import { PickButton } from './NightPlan'
 import styles from './guide.module.css'
 
 export function NightRow({ night, lang }: { night: Night; lang: Language }) {
@@ -16,6 +17,7 @@ export function NightRow({ night, lang }: { night: Night; lang: Language }) {
         {conflict ? <span>{tr ? 'Saatler farklı' : 'Times differ'}</span> : times[0] ? (
           <time dateTime={`${night.date}T${times[0]}`}>{times[0]}</time>
         ) : <span>{tr ? 'Saat yok' : 'Time TBA'}</span>}
+        <PickButton night={night} lang={lang} />
       </div>
       <div className={styles.bill}>
         <div className={styles.place}><strong>{night.city}</strong><span>{night.venue}</span></div>
