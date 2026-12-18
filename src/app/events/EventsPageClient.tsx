@@ -96,7 +96,7 @@ function Archive({ archive }: { archive: ArchiveGroup[] }) {
 
 export default function EventsPageClient({ events }: { events: EventList }) {
   return (
-    <PageLayout customBackground="bg-[#0c0c0e]">
+    <PageLayout customBackground={styles.backdrop}>
       <main className={styles.events}>
         <header className={styles.poster}>
           <div>
