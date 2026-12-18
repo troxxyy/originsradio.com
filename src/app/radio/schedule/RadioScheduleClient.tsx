@@ -3,7 +3,7 @@
 import { memo, useRef, useState, type TouchEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowUpRight, Pause, Play, Radio } from 'lucide-react'
+import { ArrowUpRight, Pause, Play } from 'lucide-react'
 import { useRadioPlayback } from '@/components/music/playback'
 import { formatInTimeZone } from 'date-fns-tz'
 import PageLayout from '@/components/layout/PageLayout'
@@ -19,23 +19,22 @@ type Broadcast = Pick<Slot, 'item' | 'startedAtUtc' | 'endsAtUtc' | 'isLiveStrea
 const inIstanbul = (instant: Date, pattern: string) => formatInTimeZone(instant, RADIO_ZONE, pattern)
 const dateLabel = (date: string, pattern: string) => inIstanbul(new Date(date + 'T12:00:00Z'), pattern)
 
-function Poster({ days, now }: { days: Day[]; now: Date }) {
+function ScheduleHeader({ days, now }: { days: Day[]; now: Date }) {
   const clock = radioClock(now)
   const [hours, minutes] = clock.split(':').map(Number)
   const [start, end] = [days[0].date, days[6].date]
   return (
     <header className={styles.poster}>
       <div>
+        <h1>Radio schedule</h1>
         <p className={styles.range}>
           <time dateTime={start}>{dateLabel(start, start.slice(0, 4) === end.slice(0, 4) ? 'd MMM' : 'd MMM yyyy')}</time>
           {' – '}<time dateTime={end}>{dateLabel(end, 'd MMM yyyy')}</time>
         </p>
-        <h1>Radio schedule</h1>
-        <p className={styles.station}>
-          <Radio aria-hidden="true" size={18} />
-          Istanbul <time dateTime={now.toISOString()}>{clock}</time>
-        </p>
       </div>
+      <p className={styles.station}>
+        Istanbul <time dateTime={now.toISOString()}>{clock}</time>
+      </p>
       <div className={styles.dial} aria-hidden="true">
         <i style={{ transform: `rotate(${hours * 30 + minutes / 2}deg)` }} />
         <i style={{ transform: `rotate(${minutes * 6}deg)` }} />
@@ -123,7 +122,7 @@ function ShowRow({ slot, current, next }: { slot: Slot; current: boolean; next: 
   const photo = slot.item.set?.artists?.photo_url
   return (
     <li className={styles.row} data-air={current && slot.isLiveStream}>
-      <div>
+      <div className={styles.slot}>
         <TimeRange slot={slot} />
         {current && <span className={styles.badge}>{slot.isLiveStream ? 'On air' : 'Scheduled now'}</span>}
         {next && <span className={styles.badge}>Up next</span>}
@@ -131,7 +130,7 @@ function ShowRow({ slot, current, next }: { slot: Slot; current: boolean; next: 
       <div className={styles.portrait}>
         {photo && <Image src={photo} width={80} height={80} quality={60} alt="" loading="lazy" />}
       </div>
-      <div>
+      <div className={styles.description}>
         <ShowName item={slot.item} />
         {slot.simultaneous.map(item => (
           <div className={styles.other} key={item.id}>
@@ -229,9 +228,9 @@ export default function RadioScheduleClient({ initialSchedule }: { initialSchedu
   const hasShows = days.some(day => day.slots.length > 0)
   const pending = isLoading || (isPlaceholderData && !hasShows && !currentSlot)
   return (
-    <PageLayout showFooter={false} customBackground="bg-[#0c0c0e]">
+    <PageLayout showFooter={false} customBackground={styles.backdrop}>
       <main className={styles.schedule}>
-        <Poster days={days} now={now} />
+        <ScheduleHeader days={days} now={now} />
         {pending && <div className={styles.empty} role="status">
           <h2>Full weekly programme</h2>
           <p>Checking the schedule…</p>
