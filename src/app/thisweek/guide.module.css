@@ -17,7 +17,7 @@
   font-variant-numeric: tabular-nums;
 }
 /* Keep keyboard targets clear of the floating navigation and player. */
-.guide :is(a, button, input, select) { scroll-margin-block: 110px 125px; }
+.guide :is(a, button, input, select, summary) { scroll-margin-block: 110px 125px; }
 .guide :is(a, button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .guide :is(a, button, select) { touch-action: manipulation; }
 .guide :is(a, button) { transition: background-color .18s, color .18s; }
@@ -160,6 +160,44 @@
 .night:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .when { line-height: 1.25; font-weight: 600; font-size: 19px; }
 .when span { display: block; max-width: 62px; color: var(--muted); font-size: 14px; }
+.mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  /* A full touch target that adds no height to the row. */
+  margin: -6px 0 -18px -13px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.mark:hover, .mark[aria-pressed="true"] { color: var(--accent); }
+.plan { margin-bottom: 26px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.plan summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+.plan summary::-webkit-details-marker { display: none; }
+.plan summary svg:last-child { margin-left: auto; }
+.plan[open] summary svg:last-child { transform: rotate(180deg); }
+.plan summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.plan li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--rule); }
+.plan li a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding-block: 8px; min-height: 44px; font-size: 15px; }
+.plan li a:hover { color: var(--accent); }
+.plan li time { width: 52px; flex-shrink: 0; color: var(--accent); font-size: 14px; }
+.plan li a span { flex: 1; min-width: 0; }
+.plan small { display: block; line-height: 1.3; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.plan li button { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--muted); }
+.plan li button:hover { color: var(--paper); }
+.plan p { margin: 8px 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.planActions { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.planActions button { min-height: 44px; color: var(--accent); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 .place { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; font-size: 14px; color: var(--or-muted, #d1c9c5); }
 .place strong { color: var(--accent); font-weight: 500; }
 .bill h4 { margin-top: 5px; font-size: clamp(17px, 1.6vw, 21px); font-weight: 600; letter-spacing: -.02em; line-height: 1.26; }

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, MapPin, Search, X } from 'lucide-react'
 import { formatDay, formatGuideUpdate, guideUrl, istanbulDay, matchesNight, readFilters, type Filters, type Guide, type Night } from './guide'
 import { NightRow, OtherCities } from './GuideListings'
+import { NightPlan } from './NightPlan'
 import styles from './guide.module.css'
 
 function navigate(filters: Filters, hash = '') {
@@ -69,6 +70,12 @@ export default function CityGuide({ guide }: { guide: Guide }) {
   const count = visible.reduce((total, row) => total + row.listings.length, 0)
   const first = formatDay(dates[0], lang, { day: 'numeric', month: 'short' })
   const last = formatDay(dates[6], lang, { day: 'numeric', month: 'short', year: 'numeric' })
+  const showNight = (stop: Night) => {
+    setSearch('')
+    setPendingStop(stop)
+    navigate({ ...filters, city: stop.city, date: stop.date }, '#night-' + stop.id)
+  }
+  const nightPlan = <NightPlan nights={nights} lang={lang} onSelect={showNight} />
 
   useEffect(() => {
     // A visitor can interact with the server-rendered form before the JS
@@ -130,15 +137,18 @@ export default function CityGuide({ guide }: { guide: Guide }) {
       <GuideCredits guide={guide} tr={tr} />
 
       {status === 'unavailable' ? (
-        <section className={styles.empty}>
-          <h2>{tr ? 'Duyurulara şu an ulaşamıyoruz.' : 'Listings are temporarily unavailable.'}</h2>
-          <p>{tr ? 'Biraz sonra tekrar dene veya radyo programına göz at.' : 'Try again in a moment or explore the radio schedule.'}</p>
-          <Link href={guideUrl(filters)} prefetch={false} onNavigate={event => {
-            event.preventDefault()
-            router.refresh()
-          }}>{tr ? 'Tekrar dene' : 'Retry'}</Link>
-          <Link href="/radio/schedule">{tr ? 'Radyo programı' : 'Radio schedule'}</Link>
-        </section>
+        <div>
+          {nightPlan}
+          <section className={styles.empty}>
+            <h2>{tr ? 'Duyurulara şu an ulaşamıyoruz.' : 'Listings are temporarily unavailable.'}</h2>
+            <p>{tr ? 'Biraz sonra tekrar dene veya radyo programına göz at.' : 'Try again in a moment or explore the radio schedule.'}</p>
+            <Link href={guideUrl(filters)} prefetch={false} onNavigate={event => {
+              event.preventDefault()
+              router.refresh()
+            }}>{tr ? 'Tekrar dene' : 'Retry'}</Link>
+            <Link href="/radio/schedule">{tr ? 'Radyo programı' : 'Radio schedule'}</Link>
+          </section>
+        </div>
       ) : (
         <>
           <div className={styles.filters}>
@@ -208,13 +218,10 @@ export default function CityGuide({ guide }: { guide: Guide }) {
           </div>}
 
           <div className={styles.columns}>
-            <OtherCities nights={nights} lang={lang} onSelect={stop => {
-              setSearch('')
-              setPendingStop(stop)
-              navigate({ ...filters, city: stop.city, date: stop.date }, '#night-' + stop.id)
-            }} />
+            <OtherCities nights={nights} lang={lang} onSelect={showNight} />
             <section aria-label={tr ? 'Gece programı' : 'Listings'}>
               <h2 className="sr-only">{tr ? 'Gece programı' : 'Listings'}</h2>
+              {nightPlan}
               {visible.length ? visible.map(({ day, listings }) => (
                 <section className={styles.day} key={day}>
                   <h3><time dateTime={day}>{formatDay(day, lang, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
