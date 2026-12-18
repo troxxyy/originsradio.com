@@ -119,15 +119,15 @@ export default function CityGuide({ guide }: { guide: Guide }) {
 
   return (
     <main className={styles.guide} lang={lang}>
-      <header className={styles.poster}>
-        <div className={styles.art} aria-hidden="true" />
-        <div className={styles.topline}>
-          <span><span lang="en">Origins Radio</span> <b>/</b> {tr ? 'Gece rehberi' : 'Night guide'}</span>
-          <FilterLink filters={{ ...filters, lang: tr ? 'en' : 'tr' }}
-            label={tr ? 'EN · Switch to English' : 'TR · Türkçeye geç'}>{tr ? 'EN' : 'TR'}</FilterLink>
+      <header className={styles.heading}>
+        <span className={styles.vinyl} aria-hidden="true" />
+        <div>
+          <span>{tr ? 'Gece rehberi' : 'Night guide'}</span>
+          <h1 lang="en">This Week</h1>
+          <p><time dateTime={dates[0]}>{first}</time> — <time dateTime={dates[6]}>{last}</time></p>
         </div>
-        <h1 lang="en">This Week</h1>
-        <p><time dateTime={dates[0]}>{first}</time> — <time dateTime={dates[6]}>{last}</time></p>
+        <FilterLink filters={{ ...filters, lang: tr ? 'en' : 'tr' }}
+          label={tr ? 'EN · Switch to English' : 'TR · Türkçeye geç'}>{tr ? 'EN' : 'TR'}</FilterLink>
       </header>
       <GuideCredits guide={guide} tr={tr} />
 

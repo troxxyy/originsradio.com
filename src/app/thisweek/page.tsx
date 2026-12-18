@@ -4,6 +4,7 @@ import JsonLd from '@/components/seo/JsonLd'
 import { absoluteUrl, breadcrumbs, pageMetadata } from '@/lib/seo'
 import { loadGuide } from './atlas'
 import CityGuide from './CityGuide'
+import styles from './guide.module.css'
 
 const title = 'This Week — Elektronik müzik ve gece rehberi'
 const description = 'Ankara, İstanbul, İzmir ve çevre şehirlerdeki elektronik müzik gecelerini tarihe göre keşfet. Kadroları, mekânları ve kaynak duyuruları incele.'
@@ -17,7 +18,7 @@ export default async function ThisWeekPage() {
   const guide = await loadGuide()
 
   return (
-    <PageLayout customBackground="bg-[#0c0c0e]">
+    <PageLayout customBackground={styles.backdrop}>
       <JsonLd data={[
         { '@context': 'https://schema.org', '@type': 'CollectionPage', url: absoluteUrl('/thisweek'),
           name: title, description, inLanguage: ['tr', 'en'] },
