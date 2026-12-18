@@ -5,13 +5,13 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   entryPoints: ['src/app/artists/[artistSlug]/archive.ts'], bundle: true, platform: 'node', format: 'esm', write: false,
 })
-const { fetchArtistSetPage, visibleSets } =
+const { fetchArtistSetPage, fetchSharedSet, visibleSets } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 function clientFor(result) {
   const calls = []
   const client = { then: resolve => Promise.resolve(result).then(resolve) }
-  for (const method of ['from', 'select', 'eq', 'neq', 'order', 'range', 'abortSignal']) {
+  for (const method of ['from', 'select', 'eq', 'neq', 'order', 'range', 'abortSignal', 'maybeSingle']) {
     client[method] = (...args) => { calls.push([method, ...args]); return client }
   }
   return { calls, client }
@@ -53,4 +53,26 @@ test('a failed request is distinguishable from an artist without sets', async ()
   const { client } = clientFor({ error: new Error('service offline') })
   await assert.rejects(fetchArtistSetPage(client, 'dj', 0, signal), /service offline/)
   await assert.rejects(fetchArtistSetPage(null, 'dj', 0, signal), /archive unavailable/)
+})
+
+test('a shared set uses one cancellable artist-scoped read without loading older pages', async () => {
+  const item = { id: 's5', artist_id: 'dj', audio_url: 'https://media.example/s5.mp3' }
+  const { client, calls } = clientFor({ data: item })
+  assert.deepEqual(await fetchSharedSet(client, 'dj', 's5', signal), item)
+  assert.deepEqual(calls, [
+    ['from', 'sets'], ['select', 'id,title,release_date,audio_url,peaks_url,set_number,duration,artist_id'],
+    ['eq', 'artist_id', 'dj'], ['eq', 'id', 's5'], ['neq', 'audio_url', ''],
+    ['abortSignal', signal], ['maybeSingle'],
+  ])
+})
+
+test('a stale or unrelated shared row cannot supply a recording to this profile', async () => {
+  const set = { id: 's5', artist_id: 'dj', audio_url: 'https://media.example/s5.mp3' }
+  for (const data of [null, { ...set, id: 'other' }, { ...set, artist_id: 'elsewhere' },
+    { ...set, audio_url: '   ' }, { ...set, audio_url: null }]) {
+    assert.equal(await fetchSharedSet(clientFor({ data }).client, 'dj', 's5', signal), null)
+  }
+  const { client } = clientFor({ error: new Error('temporary outage') })
+  await assert.rejects(fetchSharedSet(client, 'dj', 's5', signal), /temporary outage/)
+  await assert.rejects(fetchSharedSet(null, 'dj', 's5', signal), /archive unavailable/)
 })

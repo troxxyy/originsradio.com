@@ -7,7 +7,7 @@ import { compactWaveformPeaks, compactWaveformUrl } from '@/lib/waveform-peaks';
 export interface WaveformPreviewProps {
   audioUrl: string;
   className?: string;
-  height?: number;
+  height?: number | '100%';
   barWidth?: number;
   barRadius?: number;
   peaksUrl?: string;
@@ -71,8 +71,8 @@ export default function WaveformPreview({ audioUrl, className, height = 64, barW
     const canvas = canvasRef.current, container = containerRef.current;
     if (!canvas || !container || !peaks) return;
     const draw = () => {
-      const width = container.clientWidth;
-      if (!width) return;
+      const { clientWidth: width, clientHeight: height } = container;
+      if (!width || !height) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
       const ctx = canvas.getContext('2d'); if (!ctx) return;
@@ -95,8 +95,8 @@ export default function WaveformPreview({ audioUrl, className, height = 64, barW
 
   const canSeek = interactive && !!onSeek;
   return <div className={className} data-waveform-state={peaks ? 'ready' : current?.error ? 'unavailable' : 'loading'}>
-    <div className="relative">
-      <div ref={containerRef} className={`w-full rounded-md overflow-hidden ${variant === 'framed' ? 'bg-black/50 border border-white/10' : 'bg-transparent'} ${canSeek ? 'cursor-pointer' : ''}`} style={{ height }}
+    <div className="relative" style={{ height }}>
+      <div ref={containerRef} className={`w-full h-full rounded-md overflow-hidden ${variant === 'framed' ? 'bg-black/50 border border-white/10' : 'bg-transparent'} ${canSeek ? 'cursor-pointer' : ''}`}
         role={canSeek ? 'slider' : undefined} tabIndex={canSeek ? 0 : undefined} aria-label={canSeek ? 'Seek in DJ set' : undefined} aria-valuemin={canSeek ? 0 : undefined} aria-valuemax={canSeek ? 100 : undefined} aria-valuenow={canSeek ? percentage : undefined}
         onClick={event => { if (!canSeek) return; const rect = event.currentTarget.getBoundingClientRect(); if (rect.width) onSeek?.(Math.max(0, Math.min(100, (event.clientX - rect.left) / rect.width * 100))); }}
         onKeyDown={event => {
@@ -107,8 +107,9 @@ export default function WaveformPreview({ audioUrl, className, height = 64, barW
         <canvas ref={canvasRef} aria-hidden="true" className="block w-full h-full" />
       </div>
       {peaks && <><div className="absolute inset-y-0 left-0 bg-white/15 pointer-events-none" style={{ width: `${percentage}%` }} /><div className="absolute top-0 h-full w-0.5 bg-white/80 pointer-events-none" style={{ left: `${percentage}%` }} /></>}
+      {/* Keep the row and the controls below it still while peaks arrive. */}
+      {!peaks && !current?.error && <div aria-hidden="true" className="absolute inset-x-0 top-1/2 -translate-y-1/2 pointer-events-none h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/3 bg-white/30 rounded-full motion-safe:animate-pulse" /></div>}
+      {current?.error && <div className="absolute inset-0 grid place-items-center pointer-events-none text-xs text-white/75">Waveform unavailable</div>}
     </div>
-    {!peaks && !current?.error && <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/3 bg-white/30 rounded-full animate-pulse" /></div>}
-    {current?.error && <div className="mt-1 text-xs text-white/50">Waveform unavailable</div>}
   </div>;
 }
