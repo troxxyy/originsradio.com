@@ -1,0 +1,33 @@
+/* CSS-only entrance so the links are visible without JS: same 600ms delay and 700ms rise as before. */
+.reveal {
+  animation: socialReveal 700ms cubic-bezier(0.4, 0, 0.2, 1) 600ms both;
+}
+
+@keyframes socialReveal {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bubble:focus-visible {
+  outline: 2px solid var(--or-accent, #f2ccae);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
+
+  /* Doubled class outranks Tailwind's hover:scale/translate and .liquid-glass-pill:hover. */
+  .bubble.bubble,
+  .bubble.bubble:hover {
+    transform: none;
+  }
+}

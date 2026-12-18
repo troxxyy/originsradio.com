@@ -1,0 +1,71 @@
+/* About page accents mapped onto the site's warm --or-* palette, with standalone fallbacks. */
+.language {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 96px);
+  right: 24px;
+  z-index: 50;
+}
+
+/* Leave room beside all four fixed social links, including the wider EN label. */
+@media (max-width: 413px) {
+  .language { right: 12px; }
+}
+@media (max-width: 383px) {
+  .language { top: calc(env(safe-area-inset-top, 0px) + 128px); right: 24px; }
+}
+
+.eyebrow {
+  color: var(--or-accent, #f2ccae);
+  color: color-mix(in srgb, var(--or-accent, #f2ccae) 78%, transparent);
+}
+
+.accentText {
+  color: var(--or-accent, #f2ccae);
+}
+
+.icon {
+  color: var(--or-live, #ff806d);
+}
+
+.accentLink {
+  color: var(--or-accent, #f2ccae);
+}
+
+.accentLink:hover {
+  color: var(--or-text, #f8f5f1);
+}
+
+.accentButton {
+  background-color: var(--or-accent, #f2ccae);
+  color: var(--or-ink, #0c0a0b);
+}
+
+.accentButton:hover {
+  background-color: color-mix(in srgb, var(--or-accent, #f2ccae) 80%, #fff);
+}
+
+.callout {
+  background-color: rgb(255 246 233 / 6%);
+  border-color: var(--or-edge, rgb(244 232 220 / 18%));
+}
+
+.photoRing {
+  --tw-ring-color: rgb(242 204 174 / 18%);
+  --tw-ring-color: color-mix(in srgb, var(--or-accent, #f2ccae) 18%, transparent);
+}
+
+.focusRing:focus-visible {
+  outline: 2px solid var(--or-accent, #f2ccae);
+  outline-offset: 3px;
+}
+
+.archive:focus-visible {
+  outline: 2px solid var(--or-accent, #f2ccae);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .archive {
+    scroll-behavior: auto;
+  }
+}

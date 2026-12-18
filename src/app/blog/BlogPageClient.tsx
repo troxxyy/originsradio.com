@@ -1,39 +1,76 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback, type FocusEvent } from 'react';
+import dynamic from 'next/dynamic';
 import { useWebHaptics } from "web-haptics/react";
 import Link from 'next/link';
 import PageLayout from '@/components/layout/PageLayout';
-import { type Blog } from '@/data/blogs-supabase';
+import { BLOG_IMAGES, type BlogCard } from './blog-summaries';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { FreeMode, Mousewheel, Autoplay } from 'swiper/modules';
 import type { Swiper as SwiperType } from 'swiper';
 import 'swiper/css';
 import 'swiper/css/free-mode';
-import ParticlesHeader from '@/components/ui/ParticlesHeader';
 import NaturalBackground from '@/components/ui/NaturalBackground';
+import { Pause, Play } from 'lucide-react';
+import styles from './blog-gallery.module.css';
+import BlogImage from './BlogImage';
 
-// Blog images for spacers and fallbacks
-const BLOG_IMAGES = [
-  '/BLOGIMAGES/BLOGIMAGE1.jpeg',
-  '/BLOGIMAGES/BLOGIMAGE2.jpeg',
-  '/BLOGIMAGES/BLOGIMAGE3.jpeg',
-  '/BLOGIMAGES/BLOGIMAGE4.jpeg',
-  '/BLOGIMAGES/BLOGIMAGE5.jpeg',
-];
+const ParticlesHeader = dynamic(() => import('@/components/ui/ParticlesHeader'), { ssr: false });
 
-export default function BlogPageClient({ initialBlogs }: { initialBlogs: Blog[] }) {
+export default function BlogPageClient({ initialBlogs }: { initialBlogs: BlogCard[] }) {
   const blogs = initialBlogs;
   const { trigger } = useWebHaptics();
-  const [swipeDirection, setSwipeDirection] = useState<'horizontal' | 'vertical'>('horizontal');
   const swiperRef = useRef<SwiperType | null>(null);
   const fastSwipeTimer = useRef<NodeJS.Timeout | null>(null);
   const touchStartTime = useRef<number>(0);
   const touchStartPos = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [motionPaused, setMotionPaused] = useState(false);
+  const [ambientMotion, setAmbientMotion] = useState(false);
 
   useEffect(() => () => {
     if (fastSwipeTimer.current) clearTimeout(fastSwipeTimer.current);
   }, []);
+
+  const setAutoplay = useCallback((play: boolean) => {
+    const swiper = swiperRef.current;
+    if (swiper && !swiper.destroyed) {
+      if (play) swiper.autoplay.start();
+      else {
+        swiper.autoplay.stop();
+        // stop() cancels future slides, but the current CSS transition would
+        // keep moving. Hold its visible position and finish Swiper's transition.
+        if (swiper.animating) {
+          swiper.translateTo(swiper.getTranslate(), 0, false);
+          swiper.wrapperEl.dispatchEvent(new Event('transitionend'));
+        }
+      }
+    }
+    setMotionPaused(!play);
+  }, []);
+
+  // Stop the drift if the visitor switches on reduced motion while the page is open.
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => {
+      setAmbientMotion(!query.matches);
+      if (query.matches) setAutoplay(false);
+    };
+    onChange();
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, [setAutoplay]);
+
+  // Keyboard focus on an off-screen post brings it to the centre and stops the drift under it.
+  const revealFocusedSlide = (event: FocusEvent<HTMLElement>) => {
+    const swiper = swiperRef.current;
+    const slide = event.currentTarget.closest<HTMLElement>('.swiper-slide');
+    if (!swiper || !slide || !event.currentTarget.matches(':focus-visible')) return;
+    setAutoplay(false);
+    swiper.el.scrollLeft = 0;
+    // Using the current DOM order avoids recycling slides under Tab/Shift+Tab.
+    swiper.slideTo(swiper.slides.indexOf(slide), 0);
+  };
 
   const handleTouchStart = (swiper: SwiperType, event: MouseEvent | PointerEvent | TouchEvent) => {
     touchStartTime.current = Date.now();
@@ -65,7 +102,6 @@ export default function BlogPageClient({ initialBlogs }: { initialBlogs: Blog[] 
 
     // Determine swipe direction
     const isVertical = deltaY > deltaX;
-    setSwipeDirection(isVertical ? 'vertical' : 'horizontal');
 
     // Calculate velocity (pixels per millisecond)
     const velocity = delta / deltaTime;
@@ -98,112 +134,48 @@ export default function BlogPageClient({ initialBlogs }: { initialBlogs: Blog[] 
     <>
 
       <PageLayout showFooter={false}>
-        <div className="fixed inset-0 blog-page-bg">
+        <main className="fixed inset-0 blog-page-bg">
           <NaturalBackground />
-          <ParticlesHeader />
+          {ambientMotion && !motionPaused && <ParticlesHeader warm />}
 
           {/* Empty State */}
           {blogs.length === 0 && (
             <div className="flex justify-center items-center h-screen px-4">
-              <div className="bg-[#555759]/20 border border-[#EEEef4]/10 rounded-lg p-8 text-center max-w-md backdrop-blur-sm">
-                <p className="text-[#CFC6DB] text-lg">No blog posts published yet. Check back soon!</p>
+              <div className={`${styles.empty} rounded-lg p-8 text-center max-w-md backdrop-blur-sm`}>
+                <p className="text-lg">No blog posts published yet. Check back soon!</p>
               </div>
             </div>
           )}
 
           {/* Blog Content - Swiper Coverflow */}
           {blogs.length > 0 && (
-            <div className="ourworld relative z-10">
+            <div className={`${styles.ourworld} relative z-10`}>
               {/* Background Watermark */}
               <div className="absolute inset-0 flex items-start justify-center pointer-events-none select-none z-0 pt-[145px] sm:pt-[145px]">
-                <h1 className="text-[6rem] sm:text-[15rem] font-bold font-newake text-[#EEEef4]/20 whitespace-nowrap">
+                <h1 className={`text-[6rem] sm:text-[15rem] font-bold font-newake whitespace-nowrap ${styles.watermark}`}>
                   <span className="sr-only">Electronic music blog · </span>ORIGINSRADIO
                 </h1>
               </div>
 
               {/* Bottom Tagline */}
-              <div className="absolute bottom-0 left-0 right-0 text-center pointer-events-none z-10 pb-[72px] sm:pb-[150px]">
-                <p className="text-base sm:text-xl font-bold text-[#EEEef4] leading-relaxed">
+              <div className={`absolute bottom-0 left-0 right-0 text-center pointer-events-none z-10 ${styles.caption}`}>
+                <p className={`text-base sm:text-xl font-bold leading-relaxed ${styles.tagline}`}>
                   Where the latest music news <br /> meets the culture behind it.
                 </p>
               </div>
 
-              <style>{`
-                .ourworld .swiper {
-                  padding: 330px 0 0;
-                  height: 100vh;
-                  perspective: 2000px;
-                }
-                .ourworld .swiper-wrapper {
-                  transform-style: preserve-3d;
-                }
-                .ourworld .swiper-slide {
-                  width: 500px;
-                  height: 500px;
-                  overflow: hidden;
-                  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease, box-shadow 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-                  will-change: transform;
-                  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
-                  transform-style: preserve-3d;
-                }
-                @media (max-width: 430px) {
-                  .ourworld .swiper {
-                    padding: 120px 0 0;
-                  }
-                  .ourworld .swiper-slide {
-                    width: min(88vw, 420px);
-                    height: min(88vw, 420px);
-                  }
-                }
-                .ourworld .swiper-slide-active {
-                  transform: rotateX(0deg) rotateY(0deg);
-                  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
-                  z-index: 10;
-                }
-                .ourworld .swiper-slide-prev {
-                  transform: rotateY(-10deg) translateZ(-50px);
-                  filter: brightness(0.8);
-                }
-                .ourworld .swiper-slide-next {
-                  transform: rotateY(10deg) translateZ(-50px);
-                  filter: brightness(0.8);
-                }
-                .ourworld .swiper-slide:not(.swiper-slide-active):not(.swiper-slide-prev):not(.swiper-slide-next) {
-                  transform: rotateY(5deg) translateZ(-100px);
-                  filter: brightness(0.6);
-                }
-
-                /* Horizontal swipe - rotateY */
-                .ourworld.fast-swipe-horizontal .swiper-slide-active {
-                  transform: rotateY(10deg) translateZ(-50px) !important;
-                  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .ourworld.fast-swipe-horizontal .swiper-slide-prev {
-                  transform: rotateY(-15deg) translateZ(-80px) !important;
-                  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .ourworld.fast-swipe-horizontal .swiper-slide-next {
-                  transform: rotateY(15deg) translateZ(-80px) !important;
-                  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-
-                /* Vertical swipe - rotateX */
-                .ourworld.fast-swipe-vertical .swiper-slide-active {
-                  transform: rotateX(10deg) translateZ(-50px) !important;
-                  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .ourworld.fast-swipe-vertical .swiper-slide-prev {
-                  transform: rotateX(-15deg) translateZ(-80px) !important;
-                  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .ourworld.fast-swipe-vertical .swiper-slide-next {
-                  transform: rotateX(15deg) translateZ(-80px) !important;
-                  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-              `}</style>
+              <button
+                type="button"
+                className={styles.motionToggle}
+                aria-label="Pause gallery scrolling"
+                aria-pressed={motionPaused}
+                onClick={() => setAutoplay(motionPaused)}
+              >
+                {motionPaused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+              </button>
 
               <Swiper
-                className="ourworld"
+                className={styles.ourworld}
                 modules={[FreeMode, Mousewheel, Autoplay]}
                 centeredSlides
                 slidesPerView="auto"
@@ -220,7 +192,7 @@ export default function BlogPageClient({ initialBlogs }: { initialBlogs: Blog[] 
                   delay: 0,
                   disableOnInteraction: false,
                   pauseOnMouseEnter: true,
-                  waitForTransition: false,
+                  waitForTransition: true,
                 }}
                 freeMode={{
                   enabled: true,
@@ -239,6 +211,13 @@ export default function BlogPageClient({ initialBlogs }: { initialBlogs: Blog[] 
                   releaseOnEdges: true,
                   invert: false,
                 }}
+                onBeforeInit={(swiper) => {
+                  // Reduced motion: start still; the toggle can still start the drift on request.
+                  if (typeof swiper.params.autoplay === 'object' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    Object.assign(swiper.params.autoplay, { enabled: false });
+                    setMotionPaused(true);
+                  }
+                }}
                 onSwiper={(swiper) => { swiperRef.current = swiper; }}
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
@@ -254,32 +233,28 @@ export default function BlogPageClient({ initialBlogs }: { initialBlogs: Blog[] 
                     const spacerImageIndex = (blogImageIndex + i + 1) % BLOG_IMAGES.length;
                     return (
                       <SwiperSlide key={`spacer-${blog.id}-${index}-${i}`}>
-                        <div className="relative w-full h-full">
-                          <img
-                            className="w-full h-full object-cover"
-                            src={BLOG_IMAGES[spacerImageIndex]}
-                            alt="Blog content"
-                          />
-                          <div className="absolute inset-0 bg-[#000000]/20" />
+                        <div className={`relative w-full h-full ${styles.frame}`} aria-hidden="true">
+                          <BlogImage src={BLOG_IMAGES[spacerImageIndex]} fallback={BLOG_IMAGES[blogImageIndex]} />
+                          <div className={`absolute inset-0 ${styles.shade}`} />
                         </div>
                       </SwiperSlide>
                     );
                   });
 
-                  // Use blog cover image if available, otherwise fallback to placeholder
-                  const coverImage = blog.cover_image_url || BLOG_IMAGES[blogImageIndex];
-
                   return [
                     <SwiperSlide key={blog.id}>
                       <Link
                         href={`/blog/${blog.slug}`}
-                        className="block h-full"
+                        prefetch={false}
+                        className={`block h-full ${styles.postLink}`}
                         onClick={() => trigger('light')}
+                        onFocus={revealFocusedSlide}
                       >
-                        <div className="relative w-full h-full">
-                          <img className="w-full h-full object-cover" src={coverImage} alt={blog.title} />
-                          <div className="absolute inset-0 bg-[#000000]/40 flex items-center justify-center p-6">
-                            <h2 className="text-2xl font-bold text-[#EEEef4] font-newake leading-tight text-center">
+                        <div className={`relative w-full h-full ${styles.frame}`}>
+                          {/* Decorative: the post title below is the link's accessible name. */}
+                          <BlogImage src={blog.cover_image_url} fallback={BLOG_IMAGES[blogImageIndex]} eager={index === 0} />
+                          <div className={`absolute inset-0 flex items-center justify-center p-6 ${styles.scrim}`}>
+                            <h2 className={`text-2xl font-bold font-newake leading-tight text-center ${styles.title}`}>
                               {blog.title}
                             </h2>
                           </div>
@@ -292,7 +267,7 @@ export default function BlogPageClient({ initialBlogs }: { initialBlogs: Blog[] 
               </Swiper>
             </div>
           )}
-        </div>
+        </main>
       </PageLayout>
     </>
   );
