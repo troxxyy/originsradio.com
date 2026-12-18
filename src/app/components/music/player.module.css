@@ -73,6 +73,21 @@ a.info:hover .artist { text-decoration: underline; text-underline-offset: 3px; }
   color: var(--or-alert, #ffb5a8);
   text-align: center;
 }
+@media (max-width: 639px) {
+  /* Two title lines and the artist still fit the 44px control row. */
+  .title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    font-size: 12px;
+    line-height: 1.25;
+    font-weight: 500;
+  }
+  .caption { font-size: 11px; line-height: 1.25; }
+}
 @media (min-width: 640px) {
   .player { bottom: calc(32px + env(safe-area-inset-bottom, 0px)); padding: 9px 12px; border-radius: 33px; }
   .row { gap: 12px; }
