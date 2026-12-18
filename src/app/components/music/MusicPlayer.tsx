@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type PropsWithChildren } from 're
 import { useQuery } from '@tanstack/react-query'
 import { LoaderCircle, Pause, Play, Radio, RotateCw, Volume2, VolumeX } from 'lucide-react'
 import { useWebHaptics } from 'web-haptics/react'
-import { useAudioVisualizer } from '@/contexts/AudioVisualizerContext'
+import { useRegisterPlayerAudio } from '@/contexts/AudioVisualizerContext'
 import { useCurrentRadioSlot } from '@/hooks/use-radio'
 import { publicCatalogue } from '@/lib/public-catalogue'
 import { latestPlayableSet } from './latest-set'
@@ -20,7 +20,7 @@ function clock(seconds: number) {
 
 export default function MusicPlayer({ children }: PropsWithChildren) {
   const audio = useRef<HTMLAudioElement>(null)
-  const { registerAudioElement, setGlobalVolume } = useAudioVisualizer()
+  const registerAudioElement = useRegisterPlayerAudio()
   const { trigger } = useWebHaptics()
   const [muted, setMuted] = useState(() => {
     try { return localStorage.getItem('or_player_muted') === '1' } catch { return false }
@@ -40,17 +40,17 @@ export default function MusicPlayer({ children }: PropsWithChildren) {
   useEffect(() => {
     const element = audio.current
     if (!element) return
-    registerAudioElement(element)
-    return player.attach(element)
+    const unregister = registerAudioElement(element)
+    const detach = player.attach(element)
+    return () => {
+      detach()
+      unregister()
+    }
   }, [registerAudioElement])
 
   useEffect(() => {
     player.setRadio(scheduled)
   }, [scheduled])
-
-  useEffect(() => {
-    setGlobalVolume(muted ? 0 : 1)
-  }, [muted, setGlobalVolume])
 
   usePlayerSession(state)
 
