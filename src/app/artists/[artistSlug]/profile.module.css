@@ -1,0 +1,74 @@
+/* Profile tones only: same layout, warm site palette. Every token has its own
+   fallback so the page keeps its colours if the shared variables are absent. */
+
+.backdrop {
+  background:
+    radial-gradient(ellipse 60% 45% at 12% 0%, rgb(242 204 174 / 7%), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 92% 100%, rgb(255 128 109 / 4%), transparent 70%),
+    var(--or-ink, #0c0a0b);
+}
+
+/* The portrait sits on a calm panel. If the photo is missing or fails, the
+   initials stay visible instead of a broken image or placeholder art. */
+.portrait {
+  background: var(--or-panel, #1a1617);
+}
+
+.portrait img {
+  /* Hide the browser's alt text and broken-image glyph before hydration. */
+  color: transparent;
+}
+
+.monogram {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 42%, rgb(242 204 174 / 10%), transparent 60%),
+    var(--or-panel, #1a1617);
+  color: rgb(242 204 174 / 55%);
+  font-size: clamp(4rem, 18vw, 9rem);
+  font-weight: 700;
+  letter-spacing: .04em;
+  user-select: none;
+}
+
+.resident {
+  background-color: rgb(12 10 11 / 72%);
+  border-color: rgb(242 204 174 / 55%);
+  color: var(--or-accent, #f2ccae);
+}
+
+.liked {
+  background-color: var(--or-live, #ff806d);
+  border-color: var(--or-live, #ff806d);
+  color: var(--or-ink, #0c0a0b);
+}
+
+.book {
+  background-color: var(--or-accent, #f2ccae);
+  color: var(--or-ink, #0c0a0b);
+}
+
+.book:hover {
+  background-color: #f7dcc5;
+}
+
+.genre:hover {
+  border-color: rgb(242 204 174 / 45%);
+  background-color: rgb(242 204 174 / 8%);
+}
+
+.related:hover {
+  color: var(--or-accent, #f2ccae);
+}
+
+.rule {
+  background: var(--or-accent, #f2ccae);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book, .genre, .related { transition: none; }
+}
