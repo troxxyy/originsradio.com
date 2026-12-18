@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowRight, Bookmark, ChevronDown, X } from 'lucide-react'
-import { buildCalendar } from './calendar'
+import { buildCalendar, checkPlan } from './calendar'
 import { formatDay, guideUrl, listedTimes, type Language, type Night } from './guide'
+import { PlanArchive } from './PlanArchive'
 import { createPickStore, MAX_PICKS, pickedNights } from './plan'
 import styles from './guide.module.css'
 
@@ -70,9 +71,11 @@ export function NightPlan({ nights, lang, onSelect }: { nights: Night[]; lang: L
   const summary = useRef<HTMLElement>(null)
   const lastRemoved = useRef<string | null>(null)
   // Typing a search re-renders the guide; the plan and its calendar check
-  // change only with the marks, the listings or the language.
+  // change only with the marks or the listings.
   const plan = useMemo(() => pickedNights(picks, nights), [picks, nights])
-  const calendar = useMemo(() => open ? buildCalendar(plan.nights, lang) : null, [open, plan.nights, lang])
+  // One pass serves the counts and the same-start notes; the file text is
+  // built only when the calendar is downloaded.
+  const calendar = useMemo(() => open ? checkPlan(plan.nights) : null, [open, plan.nights])
   if (!picks.length && !open) return null
 
   const included = calendar?.included.length ?? 0
@@ -103,6 +106,11 @@ export function NightPlan({ nights, lang, onSelect }: { nights: Night[]; lang: L
           {plan.nights.map(night => {
             const times = listedTimes(night)
             const time = times.length > 1 ? (tr ? 'Saatler farklı' : 'Times differ') : times[0] ?? (tr ? 'Saat yok' : 'Time TBA')
+            // Only verified single starts reach this count of other venues;
+            // they may be in another time zone, so it is the same moment.
+            const others = calendar?.shared.get(night.id) ?? 0
+            const same = !others ? '' : tr ? ` · Aynı anda ${others} mekân daha`
+              : ` · Same start at ${others} other ${others === 1 ? 'venue' : 'venues'}`
             return (
               <li key={night.id}>
                 <Link href={guideUrl({ lang, city: night.city, date: night.date, secondWeek: false }) + '#night-' + night.id}
@@ -111,7 +119,7 @@ export function NightPlan({ nights, lang, onSelect }: { nights: Night[]; lang: L
                     onSelect(night)
                   }}>
                   <time dateTime={night.date}>{formatDay(night.date, lang, { day: 'numeric', month: 'short' })}</time>
-                  <span>{night.title}<small>{time} · {night.city} · {night.venue}</small></span>
+                  <span>{night.title}<small>{time} · {night.city} · {night.venue}{same}</small></span>
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
                 <button type="button" aria-label={(tr ? 'Plandan çıkar: ' : 'Remove from plan: ') + night.title}
@@ -141,6 +149,7 @@ export function NightPlan({ nights, lang, onSelect }: { nights: Night[]; lang: L
           </button>}
           {picks.length > 0 && <button type="button" onClick={() => remove(null)}>{tr ? 'Planı temizle' : 'Clear plan'}</button>}
         </div>
+        {count > 0 && <PlanArchive nights={plan.nights} lang={lang} />}
         <p>{saved
           ? (tr ? 'Plan yalnız bu tarayıcıda tutulur.' : 'Your plan is kept in this browser only.')
           : (tr ? 'Planın kaydedilemedi. Sayfayı yenileyene kadar bu sekmede kalır.' : 'Your plan couldn’t be saved. It stays in this tab until you reload.')}</p>

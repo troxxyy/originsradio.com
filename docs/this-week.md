@@ -25,6 +25,14 @@ Dinleyici saatin altındaki yer imiyle en fazla 60 gece seçebilir. Tarayıcı y
 
 Takvim dosyası cihazda hazırlanır. Duyuruda yazan saat mekânın saat diliminden UTC’ye çevrilir. Saat belirsizse, kaynaklar anlaşamıyorsa veya saat değişimi nedeniyle iki kez yaşanıyorsa gece planda kalır ve dosyaya girmez. Her kayıt başlangıç saatini bildiren kaynağa bağlanır. Bitiş saati tahmin edilmez. Dosya, indirildiği andaki bilgileri içerir ve sonradan kendiliğinden güncellenmez.
 
+Planı açtığında, seçtiğin başka mekânlarda aynı anda başlayan geceler varsa satırda bu mekânların sayısını görürsün. Farklı şehirlerin saatleri takvimdeki gibi UTC üzerinden karşılaştırılır. Aynı mekânın tekrar eden ilanları sayıyı artırmaz. Saati doğrulanamayan geceler karşılaştırmaya girmez.
+
+## Arşivde keşfet
+
+Planı açtığında, seçtiğin gecelerin müzik türlerini Origins sanatçı arşivinde de arayabilirsin. Yalnızca iki listede de yer alan en fazla beş tür görünür. Bağlantılar aynı türdeki sanatçıları gösterir. Bir etkinliğin kadrosuyla ilgili ek bir iddia taşımaz.
+
+Tür eşleştirmesi tarayıcıda yapılır. Planda tür bilgisi varsa `/thisweek/artist-index` herkese açık tür listesini verir. Bu istek seçim, arama, şehir, çerez veya yönlendiren sayfa bilgisi içermez. Arşiv yanıt vermezse rehber ve takvim çalışmaya devam eder.
+
 ## Kontrol
 
 `npm test` dış ağa çıkmadan tarih değişimini, çok sayfalı sonuçları, bağlantı doğrulamasını, eşleştirmeyi ve filtreleri sınar. Üretim derlemesini yerelde çalıştırdıktan sonra `node scripts/audit_public_seo.mjs http://127.0.0.1:3100` komutunda portu sunucuya göre ayarlayın. JavaScript kapalıyken şehir formunu, gün bağlantılarını ve kaynaklara erişimi ayrıca kontrol edin.
