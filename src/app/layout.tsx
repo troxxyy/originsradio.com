@@ -39,7 +39,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#000000',
+  themeColor: '#0c0a0b',
   width: 'device-width',
   initialScale: 1,
 }
@@ -50,7 +50,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${newake.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${newake.variable}`}>
       <body>
         <JsonLd data={[
           { '@context': 'https://schema.org', '@type': 'Organization', '@id': ORGANIZATION_ID, name: 'OriginsRadio', alternateName: 'Origins Radio', url: SITE_URL, logo: `${SITE_URL}/originslogo.png`, email: 'info@originsradio.com', sameAs: ['https://www.instagram.com/origins.radio/', 'https://www.youtube.com/@originsradiotr'] },

@@ -36,5 +36,14 @@ export default tseslint.config(
       "no-extra-semi": "off",
       "no-prototype-builtins": "off",
     },
+  },
+  {
+    // Keep the MIT-licensed registry sources byte-for-byte comparable upstream.
+    files: ["src/app/components/liquid-glass/dom-snapshot.ts"],
+    rules: { "prefer-const": "off" },
+  },
+  {
+    files: ["src/app/components/liquid-glass/glass-layer.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
   }
 );

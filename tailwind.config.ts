@@ -7,6 +7,8 @@ export default {
     "./components/**/*.{ts,tsx}",
     "./app/**/*.{ts,tsx}",
     "./src/**/*.{ts,tsx}",
+    // GlassLayer styles its canvas inline. Its optional helpers target v4.
+    "!./src/app/components/liquid-glass/**",
   ],
   prefix: "",
   theme: {
