@@ -96,3 +96,22 @@ test('only configured artwork reaches the responsive image loader', () => {
   const list = buildEventList(sources.map((image_url, i) => project('show-' + i, null, { image_url })), now)
   assert.deepEqual(list.archive[0].entries.map(e => e.image), [known, null, null, null])
 })
+
+test('opening a public event loads neither the ticket modal nor the session client', async () => {
+  const entry = 'src/app/events/[eventSlug]/EventDetailClient.tsx'
+  const { metafile } = await build({
+    entryPoints: [entry], bundle: true, platform: 'browser', format: 'esm', splitting: true,
+    write: false, outdir: 'test-output', metafile: true, packages: 'external', loader: { '.css': 'empty' },
+  })
+  const loaded = new Set()
+  function visit(chunk) {
+    if (loaded.has(chunk)) return
+    loaded.add(chunk)
+    for (const item of metafile.inputs[chunk].imports) {
+      if (!item.external && item.kind !== 'dynamic-import') visit(item.path)
+    }
+  }
+  visit(entry)
+  assert.ok(!loaded.has('src/app/components/events/TicketPurchaseModal.tsx'))
+  assert.ok(!loaded.has('src/app/lib/supabase.ts'))
+})

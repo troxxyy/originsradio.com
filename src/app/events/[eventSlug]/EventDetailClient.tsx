@@ -1,15 +1,18 @@
 'use client'
 
-import { useMemo, useState, useEffect, type CSSProperties } from "react";
+import { useMemo, useState, useEffect, useRef, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import PageLayout from "@/components/layout/PageLayout";
 import NaturalBackground from "@/components/ui/NaturalBackground";
 import { Calendar, MapPin, Ticket, ArrowLeft, Share2 } from "lucide-react";
-import TicketPurchaseModal, { TicketTier } from "@/components/events/TicketPurchaseModal";
+import type { TicketTier } from "@/components/events/TicketPurchaseModal";
 import EventRules from "@/components/events/EventRules";
 import { isUpcomingEvent } from '@/lib/event-dates';
 import type { PublicProject } from '@/lib/public-content';
+import { useArchiveVisit } from '../archive-visit';
 
 type UiProject = {
   title: string;
@@ -25,6 +28,10 @@ type UiProject = {
   price?: number;
 };
 
+const TicketPurchaseModal = dynamic(() => import("@/components/events/TicketPurchaseModal"));
+const FALLBACK_IMAGE = "/placeholder.svg";
+const focusRing = "outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--or-accent,#f2ccae)]";
+
 export default function EventDetailClient({ initialProject }: { initialProject: PublicProject }) {
   const rawPrice = initialProject.price;
   const parsedPrice = rawPrice == null ? undefined : Number(rawPrice);
@@ -37,12 +44,21 @@ export default function EventDetailClient({ initialProject }: { initialProject: 
     tiers: initialProject.tiers as TicketTier[] | undefined,
     price: Number.isFinite(parsedPrice) ? parsedPrice : undefined,
   };
-  const isLoading = false;
+  const { card } = useArchiveVisit();
   const eventSlug = initialProject.slug;
   const router = useRouter();
 
-  const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+  // The modal owns a session client. Defer loading it until the first open,
+  // then keep it mounted for its close animation and later reopens.
+  const [isTicketModalOpen, setIsTicketModalOpen] = useState<boolean | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
+  const posterRef = useRef<HTMLImageElement>(null);
+  // primary -> fallback -> failed; each source is tried exactly once.
+  const [posterStage, setPosterStage] = useState<"primary" | "fallback" | "failed">(
+    initialProject.image_url ? "primary" : "fallback"
+  );
   const [bgStyle, setBgStyle] = useState<CSSProperties | undefined>(undefined);
 
   const ticketPriceLabel = useMemo(() => {
@@ -92,6 +108,38 @@ export default function EventDetailClient({ initialProject }: { initialProject: 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [eventSlug]);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+  // A failed server-rendered image can be observed both here and by onError.
+  // Derive the next stage from the failed source so both observations agree.
+  const handlePosterError = (image: HTMLImageElement) => {
+    setPosterStage(image.getAttribute("src") === FALLBACK_IMAGE ? "failed" : "fallback");
+  };
+
+  useEffect(() => {
+    const img = posterRef.current;
+    if (img && img.complete && img.naturalWidth === 0) handlePosterError(img);
+  }, []);
+
+  const handleShare = async () => {
+    window.clearTimeout(copyTimer.current);
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    setCopied(ok);
+    setCopyFailed(!ok);
+    copyTimer.current = window.setTimeout(() => {
+      setCopied(false);
+      setCopyFailed(false);
+    }, 1600);
+  };
 
   useEffect(() => {
     if (!project?.imageUrl) {
@@ -222,40 +270,29 @@ export default function EventDetailClient({ initialProject }: { initialProject: 
     };
   }, [project?.imageUrl]);
 
-  if (isLoading) {
-    return (
-      <PageLayout>
-        <div className="min-h-screen grid place-items-center text-white">Loading...</div>
-      </PageLayout>
-    );
-  }
-
-  if (!project) {
-    return (
-      <PageLayout>
-        <div className="min-h-screen grid place-items-center text-white">
-          Event not found
-        </div>
-      </PageLayout>
-    );
-  }
-
   return (
     <PageLayout
       customBackgroundStyle={bgStyle}
     >
       {/* Natural warm background (shows when no event image) */}
       {!bgStyle && <NaturalBackground />}
-      <div className="min-h-screen">
+      <main className="min-h-screen">
         {/* Top section with back button */}
         <div className="relative px-6 pt-28 sm:px-8 lg:px-12">
           <div className="mx-auto max-w-7xl">
-            <button
-              onClick={() => router.back()}
-              className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white transition-colors hover:border-white/20 hover:bg-white/10"
+            <Link
+              href="/events"
+              prefetch={false}
+              onNavigate={(event) => {
+                if (card.current?.href === window.location.pathname) {
+                  event.preventDefault();
+                  router.back();
+                }
+              }}
+              className={`mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white transition-colors hover:border-white/20 hover:bg-white/10 motion-reduce:transition-none ${focusRing}`}
             >
-              <ArrowLeft className="h-4 w-4" /> Back
-            </button>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back<span className="sr-only"> to events</span>
+            </Link>
           </div>
         </div>
 
@@ -268,29 +305,31 @@ export default function EventDetailClient({ initialProject }: { initialProject: 
             {/* Event content grid */}
             <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
               {/* Image section */}
-              <motion.div
-                initial={false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
-                className="relative overflow-hidden rounded-2xl border border-white/10"
-              >
-                <img
-                  src={project.imageUrl}
-                  alt={project.title}
-                  className="h-full w-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = "/placeholder.svg";
-                  }}
-                />
-              </motion.div>
+              {posterStage !== "failed" && (
+                <motion.div
+                  initial={false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5 }}
+                  className="relative min-w-0 overflow-hidden rounded-2xl border border-white/10"
+                >
+                  <img
+                    ref={posterRef}
+                    key={posterStage}
+                    src={posterStage === "primary" ? project.imageUrl : FALLBACK_IMAGE}
+                    alt={project.title}
+                    className="h-full w-full object-cover"
+                    onError={event => handlePosterError(event.currentTarget)}
+                  />
+                </motion.div>
+              )}
 
               {/* Content section */}
-              <div className="flex flex-col justify-center space-y-8">
+              <div className="flex min-w-0 flex-col justify-center space-y-8">
                 <motion.h1
                   initial={false}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.05, duration: 0.5 }}
-                  className="text-3xl font-bold text-white sm:text-4xl lg:text-5xl"
+                  className="text-3xl font-bold text-white [overflow-wrap:anywhere] [hyphens:auto] sm:text-4xl lg:text-5xl"
                 >
                   {project.title}
                 </motion.h1>
@@ -299,7 +338,7 @@ export default function EventDetailClient({ initialProject }: { initialProject: 
                 <div className="flex flex-wrap items-center gap-4 text-gray-300">
                   {project.date && (
                     <span className="inline-flex items-center gap-2">
-                      <Calendar size={18} /> {project.date}
+                      <Calendar size={18} aria-hidden="true" /> {project.date}
                     </span>
                   )}
                   {project.location && (
@@ -307,26 +346,25 @@ export default function EventDetailClient({ initialProject }: { initialProject: 
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(project.location)}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-2 underline-offset-2 hover:underline"
+                      className={`inline-flex min-w-0 items-center gap-2 rounded-sm underline-offset-2 [overflow-wrap:anywhere] hover:underline ${focusRing}`}
                     >
-                      <MapPin size={18} /> {project.location}
+                      <MapPin size={18} aria-hidden="true" className="shrink-0" /> {project.location}
                     </a>
                   )}
                   <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(window.location.href).then(() => {
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 1600);
-                      });
-                    }}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-white transition-colors hover:border-white/20"
+                    type="button"
+                    onClick={handleShare}
+                    className={`inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-white [@media(scripting:none)]:hidden transition-colors hover:border-white/20 motion-reduce:transition-none ${focusRing}`}
                   >
-                    <Share2 size={14} /> {copied ? "Copied" : "Share"}
+                    <Share2 size={14} aria-hidden="true" /> {copied ? "Copied" : copyFailed ? "Copy failed" : "Share"}
                   </button>
+                  <span role="status" className="sr-only">
+                    {copied ? "Event link copied" : copyFailed ? "Could not copy the event link" : ""}
+                  </span>
                 </div>
 
                 {/* Description */}
-                <p className="max-w-2xl text-lg leading-relaxed text-gray-300">
+                <p className="max-w-2xl text-lg leading-relaxed text-gray-300 [overflow-wrap:anywhere]">
                   {project.description}
                 </p>
 
@@ -418,16 +456,18 @@ export default function EventDetailClient({ initialProject }: { initialProject: 
           </div>
         </div>
 
-        <TicketPurchaseModal
-          isOpen={isTicketModalOpen}
-          onClose={() => setIsTicketModalOpen(false)}
-          eventTitle={project.title}
-          eventDate={project.date}
-          eventLocation={project.location}
-          ticketUrl={project.formUrl || project.ticketUrl}
-          tiers={project.tiers ?? [{ id: "general", name: "General Admission", price: 0, currency: "TRY" }]}
-        />
-      </div>
+        {isTicketModalOpen !== null && (
+          <TicketPurchaseModal
+            isOpen={isTicketModalOpen}
+            onClose={() => setIsTicketModalOpen(false)}
+            eventTitle={project.title}
+            eventDate={project.date}
+            eventLocation={project.location}
+            ticketUrl={project.formUrl || project.ticketUrl}
+            tiers={project.tiers ?? [{ id: "general", name: "General Admission", price: 0, currency: "TRY" }]}
+          />
+        )}
+      </main>
     </PageLayout>
   );
 }

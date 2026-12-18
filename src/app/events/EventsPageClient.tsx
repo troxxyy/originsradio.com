@@ -2,20 +2,25 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useWebHaptics } from 'web-haptics/react'
 import { ArrowRight, ArrowUp, ArrowUpRight, CalendarDays, MapPin, Search, X } from 'lucide-react'
 import PageLayout from '@/components/layout/PageLayout'
 import { filterArchive, type ArchiveGroup, type EventEntry, type EventList } from './events-list'
+import { useArchiveVisit } from './archive-visit'
 import styles from './events-list.module.css'
 
 function EventGrid({ entries }: { entries: EventEntry[] }) {
   const { trigger } = useWebHaptics()
+  const { card } = useArchiveVisit()
   return (
     <ul className={styles.grid}>
       {entries.map(entry => (
         <li key={entry.href}>
-          <Link className={styles.card} href={entry.href} prefetch={false} onNavigate={() => trigger('light')}>
+          <Link className={styles.card} href={entry.href} prefetch={false} onNavigate={() => {
+            card.current = { href: entry.href, scrollY: window.scrollY }
+            trigger('light')
+          }}>
             <div className={styles.art} aria-hidden="true">
               <CalendarDays size={34} />
               {entry.image && <Image src={entry.image} alt="" fill loading="lazy" quality={75}
@@ -43,14 +48,14 @@ function EventGrid({ entries }: { entries: EventEntry[] }) {
 
 function Archive({ archive }: { archive: ArchiveGroup[] }) {
   const input = useRef<HTMLInputElement>(null)
-  const [search, setSearch] = useState('')
+  const { search, setSearch } = useArchiveVisit()
   const groups = filterArchive(archive, search)
   const count = groups.reduce((sum, group) => sum + group.entries.length, 0)
 
   useEffect(() => {
     // A visitor may start typing while the page is still hydrating.
     if (input.current?.value) setSearch(input.current.value)
-  }, [])
+  }, [setSearch])
 
   function clear() {
     setSearch('')
@@ -97,9 +102,25 @@ function Archive({ archive }: { archive: ArchiveGroup[] }) {
 }
 
 export default function EventsPageClient({ events }: { events: EventList }) {
+  const { card } = useArchiveVisit()
+  const main = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const previous = card.current
+    if (!previous) return
+    const frame = requestAnimationFrame(() => {
+      const link = main.current?.querySelector<HTMLAnchorElement>(`a[href="${CSS.escape(previous.href)}"]`)
+      card.current = null
+      if (!link) return
+      window.scrollTo({ top: previous.scrollY, behavior: 'instant' })
+      link.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [card])
+
   return (
     <PageLayout customBackground={styles.backdrop}>
-      <main className={styles.events}>
+      <main ref={main} className={styles.events}>
         <header className={styles.poster}>
           <h1>Events</h1>
           <p>
