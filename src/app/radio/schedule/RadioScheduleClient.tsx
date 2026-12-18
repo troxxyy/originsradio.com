@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useRef, useState, type TouchEvent } from 'react'
+import { memo, useRef, useState, useSyncExternalStore, type TouchEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowUpRight, Pause, Play } from 'lucide-react'
@@ -119,7 +119,9 @@ function Highlights({ current, next, checking }: { current: Broadcast | null; ne
 }
 
 function ShowRow({ slot, current, next }: { slot: Slot; current: boolean; next: boolean }) {
-  const photo = slot.item.set?.artists?.photo_url
+  const src = slot.item.set?.artists?.photo_url?.trim()
+  const [broken, setBroken] = useState<string | null>(null)
+  const photo = src && broken !== src ? src : null
   return (
     <li className={styles.row} data-air={current && slot.isLiveStream}>
       <div className={styles.slot}>
@@ -127,24 +129,38 @@ function ShowRow({ slot, current, next }: { slot: Slot; current: boolean; next: 
         {current && <span className={styles.badge}>{slot.isLiveStream ? 'On air' : 'Scheduled now'}</span>}
         {next && <span className={styles.badge}>Up next</span>}
       </div>
-      <div className={styles.portrait}>
-        {photo && <Image src={photo} width={80} height={80} quality={60} alt="" loading="lazy" />}
+      <div className={styles.stage} data-photo={!!photo}>
+        <div className={styles.portrait}>
+          {photo && <Image src={photo} fill sizes="(max-width: 680px) calc(100vw - 108px), (max-width: 830px) 176px, 232px"
+            quality={60} alt="" loading="lazy" onError={() => setBroken(photo)} />}
+        </div>
+        <div className={styles.description}>
+          <ShowName item={slot.item} />
+          {slot.simultaneous.map(item => (
+            <div className={styles.other} key={item.id}>
+              <p>Also listed at this time</p>
+              <ShowName item={item} />
+            </div>
+          ))}
+        </div>
+        <span className={styles.format}>
+          {!slot.isLiveStream ? 'Schedule only' : slot.item.streamUrl?.trim() ? 'Stream' : 'DJ set'}
+        </span>
       </div>
-      <div className={styles.description}>
-        <ShowName item={slot.item} />
-        {slot.simultaneous.map(item => (
-          <div className={styles.other} key={item.id}>
-            <p>Also listed at this time</p>
-            <ShowName item={item} />
-          </div>
-        ))}
-      </div>
-      <span className={styles.format}>
-        {!slot.isLiveStream ? 'Schedule only' : slot.item.streamUrl?.trim() ? 'Stream' : 'DJ set'}
-      </span>
     </li>
   )
 }
+
+// CSS makes the same choice before hydration, including with scripting off.
+// Once a listener chooses a date, resizing never overrides their selection.
+const wideWeek = '(min-width: 1120px)'
+function onWidthChange(notify: () => void) {
+  const media = window.matchMedia(wideWeek)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
+const weekFits = () => window.matchMedia(wideWeek).matches
+const unknownWidth = () => null
 
 const Programme = memo(function Programme({ days, today, currentStart, nextStart }: {
   days: Day[]
@@ -153,14 +169,16 @@ const Programme = memo(function Programme({ days, today, currentStart, nextStart
   nextStart?: number
 }) {
   const [selection, setSelection] = useState<number | null>(null)
-  const active = selection ?? days.findIndex(day => day.date === today)
+  const wide = useSyncExternalStore<boolean | null>(onWidthChange, weekFits, unknownWidth)
+  const todayIndex = days.findIndex(day => day.date === today)
+  const active = selection ?? (wide == null ? null : wide ? -1 : todayIndex)
   const start = useRef<{ x: number; y: number } | null>(null)
 
   function swipe(event: TouchEvent) {
     const end = event.changedTouches[0]
     const origin = start.current
     start.current = null
-    if (!origin || !end || active === -1) return
+    if (!origin || !end || active == null || active === -1) return
     const dx = end.clientX - origin.x
     const dy = end.clientY - origin.y
     if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -181,7 +199,7 @@ const Programme = memo(function Programme({ days, today, currentStart, nextStart
         </div>
         <div className={styles.dates}>
           {days.map(({ date, slots }, index) => (
-            <label key={date}>
+            <label key={date} data-today={date === today}>
               <input type="radio" name="programme-date" value={index} checked={active === index}
                 aria-label={dateLabel(date, 'EEEE d MMMM') + (date === today ? ', today' : '')}
                 onChange={() => setSelection(index)} />
@@ -202,7 +220,7 @@ const Programme = memo(function Programme({ days, today, currentStart, nextStart
         onTouchCancel={() => { start.current = null }}
         onTouchEnd={swipe}>
         {days.map(({ date, slots }, index) => (
-          <section className={styles.day} data-day={index} key={date}>
+          <section className={styles.day} data-day={index} data-today={date === today} key={date}>
             <h3>
               <time dateTime={date}>{dateLabel(date, 'EEEE, d MMMM')}</time>
               {today === date && <span>Today</span>}
