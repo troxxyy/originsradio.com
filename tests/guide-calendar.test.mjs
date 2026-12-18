@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   entryPoints: ['src/app/thisweek/calendar.ts'], bundle: true, platform: 'browser', format: 'esm', write: false,
 })
-const { buildCalendar } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { buildCalendar, checkPlan } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 const now = new Date('2026-12-17T21:01:02.123Z')
 const url = 'https://bugece.co/tr/event/gece?city=ankara&lang=tr'
 const source = (start, link = url) => ({ label: 'Bugece', start, url: link })
@@ -16,6 +16,7 @@ function night(id, fields = {}) {
   }
 }
 const exportList = nights => buildCalendar(nights, 'en', now)
+const shared = nights => checkPlan(nights).shared
 const unfold = text => text.replace(/\r\n /g, '')
 
 test('a local midnight rolls back to UTC the previous day, with a stable UID and no invented end', () => {
@@ -125,4 +126,61 @@ test('folds at UTF-8 boundaries, escapes TEXT separators and prevents content-li
   assert.equal(logical.filter(line => line === 'END:VEVENT').length, 1)
   assert.ok(!logical.includes('BEGIN:VALARM'))
   assert.ok(logical.includes('URL:' + url + '&a=' + 'a'.repeat(225)))
+})
+
+test('same-start notes compare verified UTC instants across venues and time zones', () => {
+  const rows = [
+    night('ankara', { venue: 'Kulüp A' }),
+    // 23:30 in Bucharest is 21:30 UTC, the same instant as 00:30 in Ankara.
+    night('bucharest', { city: 'Bükreş', venue: 'Club B', date: '2026-12-17', timeZone: 'Europe/Bucharest', sources: [source('23:30')] }),
+    // Same wall clock in another zone is a different instant.
+    night('belgrade', { city: 'Belgrad', venue: 'Club C', timeZone: 'Europe/Belgrade', sources: [source('00:30')] }),
+    // A second id at the same venue and instant may be one event listed twice.
+    night('ankara-copy', { venue: ' kulüp  a ', title: 'Gece tekrar' }),
+    // Disputed, missing, invalid and gap starts are never compared.
+    night('disputed', { venue: 'D', sources: [source('00:30'), source('00:45')] }),
+    night('unknown', { venue: 'E', sources: [source(null)] }),
+    night('bad-zone', { venue: 'F', timeZone: 'Not/A_Zone' }),
+    night('gap', { venue: 'G', date: '2026-03-29', timeZone: 'Europe/Berlin', sources: [source('02:15')] }),
+    // A repeated record of one id keeps its single start and is counted once.
+    night('repeat', { venue: 'H' }), night('repeat', { venue: 'H' }),
+  ]
+  const notes = shared(rows)
+  assert.deepEqual(Object.fromEntries(notes), { ankara: 2, bucharest: 2, 'ankara-copy': 2, repeat: 2 })
+  // Notes use exactly the starts written to the calendar file.
+  const { text, included } = exportList(rows)
+  const starts = Object.fromEntries(included.map((id, i) => [id, text.match(/DTSTART:.+/g)[i]]))
+  for (const id of notes.keys()) assert.equal(starts[id], 'DTSTART:20261217T213000Z')
+  assert.equal(starts.belgrade, 'DTSTART:20261217T233000Z')
+})
+
+test('a lone night, or nights at distinct instants, get no same-start note', () => {
+  assert.equal(shared([night('alone')]).size, 0)
+  assert.equal(shared([]).size, 0)
+  assert.equal(shared([night('a', { venue: 'A' }), night('b', { venue: 'B', sources: [source('00:45')] })]).size, 0)
+  // A moved duplicate of one id has no verified start, so nothing is compared.
+  assert.equal(shared([night('m', { venue: 'A' }), night('m', { date: '2026-12-19' }), night('n', { venue: 'B' })]).size, 0)
+})
+
+test('the on-screen check matches the calendar file without building its text', () => {
+  const rows = [
+    night('a', { venue: 'A' }), night('b', { venue: 'B' }), night('c', { venue: 'C' }),
+    night('d', { venue: 'D', sources: [source(null)] }), night('e', { venue: 'E', date: '2026-02-29' }),
+  ]
+  const check = checkPlan(rows)
+  const file = exportList(rows)
+  assert.deepEqual([check.included, check.skipped], [file.included, file.skipped])
+  assert.deepEqual(Object.keys(check), ['included', 'skipped', 'shared'])
+  // Counts are other venues, not other nights: three venues give two each.
+  assert.deepEqual(Object.fromEntries(check.shared), { a: 2, b: 2, c: 2 })
+  assert.deepEqual(checkPlan([]), { included: [], skipped: [], shared: new Map() })
+})
+
+test('many listings at one venue and instant stay a single venue', () => {
+  const rows = Array.from({ length: 3000 }, (_, i) => night('same-' + i, { venue: i % 2 ? 'Örnek' : ' örnek ' }))
+  assert.equal(shared(rows).size, 0)
+  rows.push(night('other', { venue: 'Başka' }))
+  const notes = shared(rows)
+  assert.equal(notes.size, 3001)
+  assert.ok([...notes.values()].every(n => n === 1))
 })

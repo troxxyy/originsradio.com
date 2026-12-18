@@ -25,6 +25,8 @@ Dinleyici saatin altındaki yer imiyle en fazla 60 gece seçebilir. Tarayıcı y
 
 Takvim dosyası cihazda hazırlanır. Duyuruda yazan saat mekânın saat diliminden UTC’ye çevrilir. Saat belirsizse, kaynaklar anlaşamıyorsa veya saat değişimi nedeniyle iki kez yaşanıyorsa gece planda kalır ve dosyaya girmez. Her kayıt başlangıç saatini bildiren kaynağa bağlanır. Bitiş saati tahmin edilmez. Dosya, indirildiği andaki bilgileri içerir ve sonradan kendiliğinden güncellenmez.
 
+Planı açtığında, seçtiğin başka mekânlarda aynı anda başlayan geceler varsa satırda bu mekânların sayısını görürsün. Farklı şehirlerin saatleri takvimdeki gibi UTC üzerinden karşılaştırılır. Aynı mekânın tekrar eden ilanları sayıyı artırmaz. Saati doğrulanamayan geceler karşılaştırmaya girmez.
+
 ## Arşivde keşfet
 
 Planı açtığında, seçtiğin gecelerin müzik türlerini Origins sanatçı arşivinde de arayabilirsin. Yalnızca iki listede de yer alan en fazla beş tür görünür. Bağlantılar aynı türdeki sanatçıları gösterir. Bir etkinliğin kadrosuyla ilgili ek bir iddia taşımaz.
