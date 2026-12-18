@@ -19,11 +19,13 @@ function EventGrid({ entries }: { entries: EventEntry[] }) {
             <div className={styles.art} aria-hidden="true">
               <CalendarDays size={34} />
               {entry.image && <Image src={entry.image} alt="" fill loading="lazy" quality={75}
-                sizes="(max-width: 580px) 30vw, (max-width: 800px) 48vw, (max-width: 1023px) 32vw, 280px"
+                sizes="(max-width: 580px) 30vw, (max-width: 800px) 48vw, 380px"
                 referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true }} />}
             </div>
             <div className={styles.copy}>
-              {entry.date && <p className={styles.date}>{entry.date}</p>}
+              {entry.date && <p className={styles.date}>
+                <CalendarDays size={15} aria-hidden="true" />{entry.date}
+              </p>}
               <div className={styles.title}>
                 <strong>{entry.title}</strong>
                 <ArrowUpRight aria-hidden="true" size={18} />
@@ -99,11 +101,11 @@ export default function EventsPageClient({ events }: { events: EventList }) {
     <PageLayout customBackground={styles.backdrop}>
       <main className={styles.events}>
         <header className={styles.poster}>
-          <div>
-            <p>Origins Radio</p>
-            <h1>Events</h1>
-          </div>
-          <div className={styles.stub} aria-hidden="true" />
+          <h1>Events</h1>
+          <p>
+            Explore our portfolio of events, where we push the boundaries of sound and visual art
+            to create unique, immersive experiences.
+          </p>
         </header>
         <section className={styles.upcoming} aria-labelledby="upcoming-events">
           <div className={styles.intro}>
