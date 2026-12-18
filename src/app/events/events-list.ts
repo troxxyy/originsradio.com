@@ -32,6 +32,14 @@ function posterUrl(value: string) {
   return null
 }
 
+// A slow image proxy can time out while the published poster is available.
+// Only allow an original from our public event library, never arbitrary URLs.
+export function canRetryPoster(src: string, status: number | undefined, saveData = false) {
+  if (saveData || (status && (status < 500 || status >= 600))) return false
+  const url = posterUrl(src)
+  return !!url && url.startsWith('https://originsradio-media.sinacetin.workers.dev/images/ourwork/')
+}
+
 const yearInIstanbul = new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone: 'Europe/Istanbul' })
 
 // Resolve the dates on the server once. Legacy dates are often English text,

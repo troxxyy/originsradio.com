@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   entryPoints: ['src/app/events/events-list.ts'],
   bundle: true, platform: 'node', format: 'esm', write: false,
 })
-const { buildEventList, filterArchive } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { buildEventList, canRetryPoster, filterArchive } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 const now = new Date('2026-12-18T11:00:00Z')
 const project = (slug, date, extra = {}) => ({
   title: 'Late night', slug, date, location: 'İzmir,Karşıyaka', upcoming: false,
@@ -95,6 +95,19 @@ test('only configured artwork reaches the responsive image loader', () => {
   const sources = [known, 'https://example.org/cover.jpg', '//example.org/cover', 'https://example.supabase.co.other.test/show.jpg']
   const list = buildEventList(sources.map((image_url, i) => project('show-' + i, null, { image_url })), now)
   assert.deepEqual(list.archive[0].entries.map(e => e.image), [known, null, null, null])
+})
+
+test('only a failed optimizer can fall back to a public event poster', () => {
+  const host = 'originsradio-media.sinacetin.workers.dev'
+  const poster = `https://${host}/images/ourwork/a%20poster.PNG`
+  for (const status of [504, 502, undefined, 0]) assert.equal(canRetryPoster(poster, status), true)
+  for (const status of [200, 403, 404, 429]) assert.equal(canRetryPoster(poster, status), false)
+  assert.equal(canRetryPoster(poster, 504, true), false)
+  for (const src of ['/poster.jpg', `https://${host}.example.org/images/ourwork/test.jpg`,
+    `https://${host}/images/ourwork/../artists/test.jpg`, `https://user@${host}/images/ourwork/x.jpg`,
+    'https://example.supabase.co/images/ourwork/a.jpg']) {
+    assert.equal(canRetryPoster(src, 504), false)
+  }
 })
 
 test('opening a public event loads neither the ticket modal nor the session client', async () => {

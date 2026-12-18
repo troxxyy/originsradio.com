@@ -2,13 +2,34 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useWebHaptics } from 'web-haptics/react'
 import { ArrowRight, ArrowUp, ArrowUpRight, CalendarDays, MapPin, Search, X } from 'lucide-react'
 import PageLayout from '@/components/layout/PageLayout'
-import { filterArchive, type ArchiveGroup, type EventEntry, type EventList } from './events-list'
+import { canRetryPoster, filterArchive, type ArchiveGroup, type EventEntry, type EventList } from './events-list'
 import { useArchiveVisit } from './archive-visit'
 import styles from './events-list.module.css'
+
+function EventPoster({ src }: { src: string }) {
+  const [original, setOriginal] = useState(false)
+  return (
+    <Image src={src} alt="" fill loading="lazy" quality={75} unoptimized={original}
+      sizes="(max-width: 580px) 30vw, (max-width: 800px) 48vw, 380px"
+      referrerPolicy="no-referrer"
+      onError={({ currentTarget: image }) => {
+        if (!original && image.srcset) {
+          // Some browsers omit responseStatus for failed resource loads.
+          const timing = performance.getEntriesByName(image.currentSrc || image.src, 'resource').at(-1) as PerformanceResourceTiming | undefined
+          const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+          if (canRetryPoster(src, timing?.responseStatus, connection?.saveData)) {
+            setOriginal(true)
+            return
+          }
+        }
+        image.hidden = true
+      }} />
+  )
+}
 
 function EventGrid({ entries }: { entries: EventEntry[] }) {
   const { trigger } = useWebHaptics()
@@ -23,9 +44,7 @@ function EventGrid({ entries }: { entries: EventEntry[] }) {
           }}>
             <div className={styles.art} aria-hidden="true">
               <CalendarDays size={34} />
-              {entry.image && <Image src={entry.image} alt="" fill loading="lazy" quality={75}
-                sizes="(max-width: 580px) 30vw, (max-width: 800px) 48vw, 380px"
-                referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true }} />}
+              {entry.image && <EventPoster key={entry.image} src={entry.image} />}
             </div>
             <div className={styles.copy}>
               {entry.date && <p className={styles.date}>
