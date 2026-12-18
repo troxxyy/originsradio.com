@@ -269,60 +269,61 @@ export default function ArtistDetailClient({ initialArtist: artist, related }: P
                   
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
                   
-                  {/* Action Buttons - Mobile Optimized */}
-                  <div className={`${styles.enhanced} absolute top-4 sm:top-6 right-4 sm:right-6 flex gap-2 sm:gap-3`}>
-                    <div className="flex items-center gap-1 sm:gap-2">
+                  {/* Keep the badge at the top unless the like count needs the space. */}
+                  <div className="absolute inset-x-3 min-[360px]:inset-x-4 top-4 flex flex-row-reverse flex-wrap items-start gap-x-2 gap-y-4">
+                    <div className={`${styles.enhanced} ml-auto flex gap-2 sm:mt-2 sm:mr-2 sm:gap-3`}>
+                      <div className="flex items-center gap-1 sm:gap-2">
+                        <motion.button
+                          whileHover={{ scale: 1.1 }}
+                          whileTap={{ scale: 0.9 }}
+                          type="button"
+                          aria-label={likeStatusUnavailable ? 'Check like status again' : isLiked ? 'Unlike artist' : 'Like artist'}
+                          aria-pressed={isLiked}
+                          onClick={handleToggleLike}
+                          disabled={!likesReady || (isLiked === undefined && !likeStatusUnavailable) || toggleLikeMutation.isPending}
+                          className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-sm border border-white/20 flex items-center justify-center transition-all touch-manipulation ${
+                            isLiked ? tone.liked : 'bg-white/10 text-white hover:bg-white/20'
+                          } ${toggleLikeMutation.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        >
+                          <Heart className={`w-4 h-4 sm:w-5 sm:h-5 ${isLiked ? 'fill-current' : ''}`} />
+                        </motion.button>
+                        {likeCount != null && (
+                          <span className="bg-black/70 px-2 sm:px-3 py-1 rounded-full text-white text-xs sm:text-sm font-medium border border-white/20">
+                            {likeCount.toLocaleString('en-GB')}
+                          </span>
+                        )}
+                      </div>
+
                       <motion.button
                         whileHover={{ scale: 1.1 }}
                         whileTap={{ scale: 0.9 }}
                         type="button"
-                        aria-label={likeStatusUnavailable ? 'Check like status again' : isLiked ? 'Unlike artist' : 'Like artist'}
-                        aria-pressed={isLiked}
-                        onClick={handleToggleLike}
-                        disabled={!likesReady || (isLiked === undefined && !likeStatusUnavailable) || toggleLikeMutation.isPending}
-                        className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-sm border border-white/20 flex items-center justify-center transition-all touch-manipulation ${
-                          isLiked ? tone.liked : 'bg-white/10 text-white hover:bg-white/20'
-                        } ${toggleLikeMutation.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        aria-label="Share artist profile"
+                        onClick={shareProfile}
+                        className="w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-sm bg-white/10 border border-white/20 flex items-center justify-center text-white hover:bg-white/20 transition-all touch-manipulation"
                       >
-                        <Heart className={`w-4 h-4 sm:w-5 sm:h-5 ${isLiked ? 'fill-current' : ''}`} />
+                        <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
                       </motion.button>
-                      {likeCount != null && (
-                        <span className="bg-black/70 px-2 sm:px-3 py-1 rounded-full text-white text-xs sm:text-sm font-medium border border-white/20">
-                          {likeCount.toLocaleString('en-GB')}
-                        </span>
-                      )}
                     </div>
-                    
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
-                      type="button"
-                      aria-label="Share artist profile"
-                      onClick={shareProfile}
-                      className="w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-sm bg-white/10 border border-white/20 flex items-center justify-center text-white hover:bg-white/20 transition-all touch-manipulation"
-                    >
-                      <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </motion.button>
+
+                    {artist.featured && (
+                      <motion.div
+                        initial={false}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: 0.2, delay: 0.05, ease: "easeOut" }}
+                        className="mr-auto z-20"
+                      >
+                        <div className={`${tone.resident} flex items-center gap-1 rounded-full border-2 px-2 py-3 text-xs font-bold shadow-lg backdrop-blur-sm min-[360px]:gap-2 min-[360px]:px-3 min-[360px]:text-sm min-[390px]:px-6`}>
+                          <Star className="w-4 h-4 fill-current" />
+                          <span>RESIDENT DJ</span>
+                        </div>
+                      </motion.div>
+                    )}
                   </div>
-                
+
                   <p role="status" className="absolute bottom-4 right-4 left-4 w-fit max-w-[90%] bg-black/80 rounded-lg p-2 text-sm text-white select-all empty:hidden">
                     {shareMessage}
                   </p>
-
-                  {/* Resident Badge */}
-                  {artist.featured && (
-                    <motion.div
-                      initial={false}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.2, delay: 0.05, ease: "easeOut" }}
-                      className="absolute top-[4.75rem] min-[420px]:top-4 left-4 z-20"
-                    >
-                      <div className={`${tone.resident} px-6 py-3 rounded-full text-sm font-bold flex items-center gap-2 shadow-lg border-2 backdrop-blur-sm`}>
-                        <Star className="w-4 h-4 fill-current" />
-                        <span>RESIDENT DJ</span>
-                      </div>
-                    </motion.div>
-                  )}
                 </div>
 
                 {/* DJ Info */}
