@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowRight, Bookmark, ChevronDown, X } from 'lucide-react'
 import { buildCalendar } from './calendar'
 import { formatDay, guideUrl, listedTimes, type Language, type Night } from './guide'
+import { PlanArchive } from './PlanArchive'
 import { createPickStore, MAX_PICKS, pickedNights } from './plan'
 import styles from './guide.module.css'
 
@@ -141,6 +142,7 @@ export function NightPlan({ nights, lang, onSelect }: { nights: Night[]; lang: L
           </button>}
           {picks.length > 0 && <button type="button" onClick={() => remove(null)}>{tr ? 'Planı temizle' : 'Clear plan'}</button>}
         </div>
+        {count > 0 && <PlanArchive nights={plan.nights} lang={lang} />}
         <p>{saved
           ? (tr ? 'Plan yalnız bu tarayıcıda tutulur.' : 'Your plan is kept in this browser only.')
           : (tr ? 'Planın kaydedilemedi. Sayfayı yenileyene kadar bu sekmede kalır.' : 'Your plan couldn’t be saved. It stays in this tab until you reload.')}</p>

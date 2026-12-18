@@ -198,6 +198,9 @@
 .plan p { margin: 8px 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .planActions { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .planActions button { min-height: 44px; color: var(--accent); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.plan .planArchive { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 0; }
+.planArchive a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.planArchive a:hover { color: var(--paper); }
 .place { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; font-size: 14px; color: var(--or-muted, #d1c9c5); }
 .place strong { color: var(--accent); font-weight: 500; }
 .bill h4 { margin-top: 5px; font-size: clamp(17px, 1.6vw, 21px); font-weight: 600; letter-spacing: -.02em; line-height: 1.26; }
