@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { artistPath, rosterHref, type relatedArtists } from '../roster'
 import { fetchArtistSetPage, visibleSets } from './archive'
+import { useSharedSet } from './use-shared-set'
+import type { SetCue } from '@/components/music/set-cue'
 import { fetchLikeCount, fetchLikeStatus, recordProfileView, toggleLike } from './profile'
 import styles from '../roster.module.css'
 import tone from './profile.module.css'
@@ -24,7 +26,7 @@ import {
 } from 'lucide-react'
 import PageLayout from '@/components/layout/PageLayout'
 import ArtistSetItem, { type ArtistSetEvent } from '@/components/music/ArtistSetItem'
-import { useSetPlayback } from '@/components/music/playback'
+import { player, useSetPlayback } from '@/components/music/playback'
 // Public reads and anonymous likes need no sign-in: use the shared session-less
 // client, never @/lib/supabase or @/hooks/use-supabase (GoTrue's lock in Firefox).
 import { publicCatalogue } from '@/lib/public-catalogue'
@@ -40,12 +42,13 @@ function initials(name: string) {
 
 // Subscribe once, below the profile. Progress ticks only update the selected
 // card, even after loading another page or returning from a different artist.
-function ProfileSetList({ recordings }: { recordings: ArtistSetEvent[] }) {
+function ProfileSetList({ recordings, cue }: { recordings: ArtistSetEvent[]; cue: SetCue | null }) {
   const playback = useSetPlayback()
   return (
     <div className="space-y-4">
       {recordings.map(recording => (
         <ArtistSetItem key={recording.id} event={recording} onToggle={playback.toggleSet}
+          cueSeconds={recording.id === cue?.id ? cue.seconds : undefined} onPlayCue={player.playSetAt}
           current={recording.id === playback.activeSetId ? playback : null} />
       ))}
     </div>
@@ -64,7 +67,8 @@ export default function ArtistDetailClient({ initialArtist: artist, related }: P
     refetchOnWindowFocus: false,
     retry: 1,
   })
-  const sets = useMemo(() => visibleSets(archive.data?.pages ?? []), [archive.data])
+  const loaded = useMemo(() => visibleSets(archive.data?.pages ?? []), [archive.data])
+  const { sets, cue, unavailable } = useSharedSet(artist.id, loaded, !!archive.data, archive.hasNextPage)
   const totalSets = archive.data?.pages[0]?.count
 
   // Anonymous likes: same RPCs and cache keys as the shared hooks. The browser
@@ -479,7 +483,8 @@ export default function ArtistDetailClient({ initialArtist: artist, related }: P
                 <Link href="/radio/schedule" prefetch={false} className="underline underline-offset-4">Explore the radio schedule</Link>
               </p>
             )}
-            <ProfileSetList recordings={recordings} />
+            {unavailable && <p className="mb-4 text-sm text-gray-300" role="status">This shared set is unavailable on this profile.</p>}
+            <ProfileSetList recordings={recordings} cue={cue} />
             {archive.isError && (
               <p className="text-gray-300 mt-4" role="status">
                 {sets.length ? 'Could not load more sets.' : 'The set archive is temporarily unavailable.'}

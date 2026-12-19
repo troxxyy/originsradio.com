@@ -56,6 +56,9 @@ export function createPlayer(resolveUrl: (url: string) => string) {
   const listeners = new Set<() => void>()
   let attempt = 0
   let pendingPosition: number | null = null
+  // A shared cue may point past the real end. Only that pending cue restarts
+  // from the beginning; ordinary scrubs keep their end-of-recording clamp.
+  let cueTarget: PlayableSet | null = null
   let watchdog: ReturnType<typeof setTimeout> | null = null
 
   function update(changes: Partial<PlayerState>) {
@@ -109,7 +112,13 @@ export function createPlayer(resolveUrl: (url: string) => string) {
     const position = state.set ? pendingPosition
       : Math.max(0, (Date.now() - state.radio.startsAt) / 1000) % duration
     pendingPosition = null
-    if (position > 0) {
+    const restart = state.set !== null && state.set === cueTarget && position >= duration
+    cueTarget = null
+    if (restart) {
+      try { audio.currentTime = 0 }
+      catch { return fail('Could not reach this position. Try again.') }
+      update({ elapsed: 0 })
+    } else if (position > 0) {
       try { audio.currentTime = Math.min(position, duration) }
       catch { fail('Could not reach this position. Try again.') }
     }
@@ -201,7 +210,35 @@ export function createPlayer(resolveUrl: (url: string) => string) {
       catch { return fail('Could not reach this position. Try again.') }
       pendingPosition = null
     } else pendingPosition = elapsed
+    cueTarget = null
     update({ elapsed })
+  }
+
+  // Starts an archive recording at a shared position. Call it only from the
+  // listener's own gesture: the first play() must stay inside that gesture.
+  function playSetAt(set: PlayableSet, seconds: number) {
+    const target = Number.isFinite(seconds) && seconds > 0 ? seconds : 0
+    if (state.set?.id !== set.id || state.set.audioUrl !== set.audioUrl) {
+      release()
+      update({ ...initial, radio: state.radio, set, duration: positive(set.duration), elapsed: target })
+      cueTarget = state.set
+      return start()
+    }
+    const duration = audio?.hasAttribute('src') ? positive(audio.duration) : 0
+    if (audio && duration) {
+      const position = target < duration ? target : 0
+      try { audio.currentTime = position }
+      catch { return fail('Could not reach this position. Try again.') }
+      pendingPosition = null
+      cueTarget = null
+      update({ elapsed: position })
+    } else {
+      // No metadata yet: one pending seek, consumed when the duration arrives.
+      pendingPosition = target
+      cueTarget = state.set
+      update({ elapsed: target })
+    }
+    if (!active(state)) start()
   }
 
   function attach(element: HTMLAudioElement) {
@@ -236,7 +273,7 @@ export function createPlayer(resolveUrl: (url: string) => string) {
   }
 
   return {
-    attach, setRadio, toggleRadio, toggleSet, seekSet, pause,
+    attach, setRadio, toggleRadio, toggleSet, playSetAt, seekSet, pause,
     getSnapshot: () => state,
     getServerSnapshot: () => initial,
     subscribe(notify: () => void) {
