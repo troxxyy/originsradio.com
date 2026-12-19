@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Analytics } from '@vercel/analytics/next'
-import { SpeedInsights } from '@vercel/speed-insights/next'
+import SiteInsights from '@/components/SiteInsights'
 import { Providers } from './providers'
 import './index.css'
 import localFont from 'next/font/local'
@@ -57,8 +56,7 @@ export default function RootLayout({
           { '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: 'OriginsRadio', alternateName: 'Origins Radio', url: SITE_URL, publisher: { '@id': ORGANIZATION_ID } },
         ]} />
         <Providers>{children}</Providers>
-        <Analytics />
-        <SpeedInsights />
+        <SiteInsights />
       </body>
     </html>
   )
