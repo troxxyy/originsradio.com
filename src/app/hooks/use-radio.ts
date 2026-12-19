@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getSupabaseClient } from '@/lib/supabase'
+import { publicCatalogue } from '@/lib/public-catalogue'
 import { resolveCurrentSlot, type CurrentSlot } from '@/lib/radioSchedule'
 
 import { fetchWeeklyRadioSchedule, getRadioWeekKeys, type ScheduleItemWithSet, type WeeklyScheduleSnapshot } from '@/lib/radio-schedule-data'
@@ -12,9 +12,8 @@ export function useWeeklyRadioSchedule(initial?: WeeklyScheduleSnapshot) {
   return useQuery({
     queryKey: ['radio_schedule_weekly', keys.weekMondayIstanbul, keys.weekMondayUtc],
     queryFn: async () => {
-      const client = getSupabaseClient()
-      if (!client) return []
-      return fetchWeeklyRadioSchedule(client, keys)
+      if (!publicCatalogue) return []
+      return fetchWeeklyRadioSchedule(publicCatalogue, keys)
     },
     initialData: sameWeek ? initial?.items : undefined,
     initialDataUpdatedAt: sameWeek ? Date.parse(initial!.generatedAt) : undefined,
