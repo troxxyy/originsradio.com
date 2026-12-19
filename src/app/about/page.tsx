@@ -1,9 +1,10 @@
 'use client'
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, MotionConfig, useReducedMotion } from "framer-motion";
 import PageLayout from "@/components/layout/PageLayout";
 import SocialBubbles from "@/components/social/SocialBubbles";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useSyncExternalStore } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { useWebHaptics } from "web-haptics/react";
 import Image from "next/image";
 import {
@@ -22,6 +23,72 @@ import {
   Languages,
 } from "lucide-react";
 import Link from "next/link";
+import styles from "./about.module.css";
+
+const MotionLink = motion.create(Link);
+
+// Some engines focus a horizontal overflow region without scrolling it on
+// arrow keys. Advance one complete photograph, accounting for the CSS gap.
+function browseArchive(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  const row = event.currentTarget.firstElementChild;
+  const photo = row?.firstElementChild;
+  if (!row || !(photo instanceof HTMLElement)) return;
+  event.preventDefault();
+  const step = photo.offsetWidth + (parseFloat(getComputedStyle(row).columnGap) || 0);
+  event.currentTarget.scrollBy({ left: event.key === "ArrowRight" ? step : -step });
+}
+
+// Without JS, framer-motion leaves server-rendered reveal blocks at opacity 0,
+// and the language switch cannot change the prerendered English copy, so hide it.
+const noScriptRevealCss = "<style>[data-about-reveal]{opacity:1!important;transform:none!important}[data-about-lang-switch]{display:none!important}</style>";
+
+type Language = "en" | "tr";
+
+// The route stays statically prerendered in English; with JS the copy follows
+// ?lang=tr from the URL, so links, back/forward and reloads keep the language.
+const languageChangeEvent = "origins-about-language-change";
+
+function readUrlLanguage(): Language {
+  return new URLSearchParams(window.location.search).get("lang") === "tr" ? "tr" : "en";
+}
+
+function readServerLanguage(): Language {
+  return "en";
+}
+
+function subscribeToUrlLanguage(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  window.addEventListener(languageChangeEvent, onChange);
+  return () => {
+    window.removeEventListener("popstate", onChange);
+    window.removeEventListener(languageChangeEvent, onChange);
+  };
+}
+
+function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>) {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    (!event.currentTarget.target || event.currentTarget.target === "_self")
+  );
+}
+
+function pushUrlLanguage(nextLanguage: Language) {
+  const url = new URL(window.location.href);
+  if (nextLanguage === "tr") {
+    url.searchParams.set("lang", "tr");
+  } else {
+    url.searchParams.delete("lang");
+  }
+  // Next.js patches history.pushState, so its router state stays in sync.
+  window.history.pushState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  window.dispatchEvent(new Event(languageChangeEvent));
+}
 
 const aboutImages = [
   "/origins-aboutimage/567949539_18408359101190686_3706084319895230549_n.jpg",
@@ -210,6 +277,7 @@ const copy = {
     },
     archive: {
       eyebrow: "archive",
+      regionLabel: "photo archive, use left and right arrow keys to scroll",
       title: "some nights we kept",
       subtitle: "photos from moments you did not want to end.",
       captions: [
@@ -257,6 +325,7 @@ const copy = {
       footer: "kaan, sina",
       thanks: "thanks for reading",
     },
+    languageSwitch: "TR · Türkçeye geç",
   },
   tr: {
     hero: {
@@ -393,6 +462,7 @@ const copy = {
     },
     archive: {
       eyebrow: "arşiv",
+      regionLabel: "fotoğraf arşivi, kaydırmak için sol ve sağ ok tuşlarını kullan",
       title: "sakladığımız bazı geceler",
       subtitle: "gecenin bitmesini istemediğin anların fotoğrafları.",
       captions: [
@@ -440,6 +510,7 @@ const copy = {
       footer: "kaan, sina",
       thanks: "okuduğun için teşekkürler",
     },
+    languageSwitch: "EN · Switch to English",
   },
 };
 
@@ -488,7 +559,7 @@ function SectionTitle({
   return (
     <div className={center ? "text-center" : ""}>
       {eyebrow ? (
-        <p className="text-rose-300/70 text-xs md:text-sm uppercase tracking-[0.22em] mb-3">
+        <p className={`${styles.eyebrow} text-xs md:text-sm uppercase tracking-[0.22em] mb-3`}>
           {eyebrow}
         </p>
       ) : null}
@@ -527,7 +598,8 @@ export default function AboutPage() {
   const reduceMotion = useReducedMotion();
   const { trigger } = useWebHaptics();
   const [activeMember, setActiveMember] = useState<number | null>(null);
-  const [language, setLanguage] = useState<"en" | "tr">("en");
+  const language = useSyncExternalStore(subscribeToUrlLanguage, readUrlLanguage, readServerLanguage);
+  const nextLanguage: Language = language === "en" ? "tr" : "en";
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -569,6 +641,8 @@ export default function AboutPage() {
 
   return (
     <PageLayout backgroundImage="/backgr.jpg">
+      <MotionConfig reducedMotion="user">
+      <noscript dangerouslySetInnerHTML={{ __html: noScriptRevealCss }} />
       <div className="fixed inset-0 z-0 pointer-events-none">
         <div className="absolute inset-0 bg-gradient-to-b from-stone-950 via-neutral-950 to-stone-950" />
         <div className="absolute inset-0 bg-gradient-to-br from-rose-950/15 via-transparent to-stone-900/20" />
@@ -579,28 +653,37 @@ export default function AboutPage() {
 
       <SocialBubbles />
 
-      <div className="fixed top-24 right-6 z-50">
-        <motion.button
-          onClick={() => {
+      <div className={styles.language} data-about-lang-switch>
+        <MotionLink
+          href={nextLanguage === "tr" ? "/about?lang=tr" : "/about"}
+          prefetch={false}
+          scroll={false}
+          lang={nextLanguage}
+          hrefLang={nextLanguage}
+          aria-label={currentCopy.languageSwitch}
+          onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
             trigger('light');
-            setLanguage(language === "en" ? "tr" : "en");
+            pushUrlLanguage(nextLanguage);
           }}
-          className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors backdrop-blur-sm"
+          className={`flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors backdrop-blur-sm ${styles.focusRing}`}
           whileHover={reduceMotion ? undefined : { scale: 1.05 }}
           whileTap={reduceMotion ? undefined : { scale: 0.95 }}
         >
-          <Languages className="w-4 h-4" />
-          <span className="text-sm font-semibold">{language === "en" ? "TR" : "EN"}</span>
-        </motion.button>
+          <Languages className="w-4 h-4" aria-hidden="true" />
+          <span className="text-sm font-semibold" aria-hidden="true">{language === "en" ? "TR" : "EN"}</span>
+        </MotionLink>
       </div>
 
-      <section className="min-h-screen flex items-center justify-center relative z-10 px-6 pt-32 pb-16">
-        <motion.div className="max-w-5xl mx-auto" {...motionIn}>
+      <main lang={language}>
+      <section lang={language} className="min-h-screen flex items-center justify-center relative z-10 px-6 pt-32 pb-16">
+        <motion.div className="max-w-5xl mx-auto" data-about-reveal {...motionIn}>
           <div className="mb-10 grid grid-cols-2 gap-2 md:hidden">
             {shuffledImages.slice(0, 4).map((src, index) => (
               <motion.div
                 key={`hero-mobile-${index}`}
-                className="relative aspect-[4/3] overflow-hidden rounded-xl shadow-lg ring-1 ring-rose-500/20"
+                className={`relative aspect-[4/3] overflow-hidden rounded-xl shadow-lg ring-1 ${styles.photoRing}`}
                 whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                 onClick={() => trigger('light')}
               >
@@ -629,7 +712,7 @@ export default function AboutPage() {
               return (
                 <motion.div
                   key={`hero-desktop-${index}`}
-                  className="absolute overflow-hidden rounded-2xl shadow-2xl shadow-rose-950/40 ring-1 ring-rose-500/15"
+                  className={`absolute overflow-hidden rounded-2xl shadow-2xl shadow-rose-950/40 ring-1 ${styles.photoRing}`}
                   style={{
                     left: pos.left,
                     top: pos.top,
@@ -662,7 +745,7 @@ export default function AboutPage() {
               <br />
               <span className="text-stone-400">{currentCopy.hero.titleMid}</span>
               <br />
-              <span className="text-rose-300/85">{currentCopy.hero.titleBottom}</span>
+              <span className={styles.accentText}>{currentCopy.hero.titleBottom}</span>
             </h1>
           </div>
 
@@ -676,27 +759,25 @@ export default function AboutPage() {
 
           <div className="mt-10 flex flex-col sm:flex-row gap-3 justify-center items-stretch sm:items-center">
             {currentCopy.hero.actions.map((a) => (
-              <Link key={a.href} href={a.href} className="w-full sm:w-auto">
-                <motion.button
-                  className={
-                    a.primary
-                      ? "w-full px-7 py-3 rounded-full bg-white text-stone-950 font-semibold hover:bg-stone-100 transition-colors"
-                      : "w-full px-7 py-3 rounded-full bg-stone-900/40 border border-white/15 text-white font-semibold hover:bg-stone-900/60 transition-colors"
-                  }
-                  whileHover={reduceMotion ? undefined : { scale: 1.02 }}
-                  whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                  onClick={() => trigger(a.primary ? 'success' : 'light')}
-                  type="button"
-                >
-                  {a.label} {!a.primary ? <ArrowRight className="inline w-4 h-4 ml-2" /> : null}
-                </motion.button>
-              </Link>
+              <MotionLink
+                key={a.href}
+                href={a.href}
+                className={`${a.primary
+                  ? "w-full sm:w-auto text-center px-7 py-3 rounded-full bg-white text-stone-950 font-semibold hover:bg-stone-100 transition-colors"
+                  : "w-full sm:w-auto text-center px-7 py-3 rounded-full bg-stone-900/40 border border-white/15 text-white font-semibold hover:bg-stone-900/60 transition-colors"
+                  } ${styles.focusRing}`}
+                whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                onClick={() => trigger(a.primary ? 'success' : 'light')}
+              >
+                {a.label} {!a.primary ? <ArrowRight className="inline w-4 h-4 ml-2" aria-hidden="true" /> : null}
+              </MotionLink>
             ))}
           </div>
         </motion.div>
       </section>
 
-      <section className="relative z-10 py-20 md:py-28">
+      <section lang={language} className="relative z-10 py-20 md:py-28">
         <div className="max-w-6xl mx-auto px-6">
           <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-start">
             <div className="space-y-6">
@@ -719,20 +800,20 @@ export default function AboutPage() {
                 </h3>
                 <p className="text-stone-300 leading-relaxed">{currentCopy.origin.calloutBody}</p>
                 {currentCopy.origin.calloutLine && (
-                  <p className="mt-6 text-xl md:text-2xl text-rose-300 font-semibold italic">
+                  <p className={`mt-6 text-xl md:text-2xl font-semibold italic ${styles.accentText}`}>
                     {currentCopy.origin.calloutLine}
                   </p>
                 )}
                 <div className="mt-8 grid grid-cols-2 gap-3">
                   <a
                     href={`mailto:${currentCopy.contact.email}?subject=origins%20radio%20mix%20or%20show`}
-                    className="inline-flex items-center justify-center px-4 py-3 rounded-xl bg-rose-300 text-stone-950 font-semibold hover:bg-rose-200 transition-colors"
+                    className={`inline-flex items-center justify-center px-4 py-3 rounded-xl font-semibold transition-colors ${styles.accentButton} ${styles.focusRing}`}
                   >
                     {currentCopy.origin.buttons?.join || "email us"}
                   </a>
                   <Link
                     href="/artists"
-                    className="inline-flex items-center justify-center px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-white font-semibold hover:bg-white/10 transition-colors"
+                    className={`inline-flex items-center justify-center px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-white font-semibold hover:bg-white/10 transition-colors ${styles.focusRing}`}
                   >
                     {currentCopy.origin.buttons?.artists || "browse artists"}
                   </Link>
@@ -756,14 +837,14 @@ export default function AboutPage() {
             {currentCopy.whatThisIs.cards.map((item) => (
               <SoftCard key={item.title}>
                 <div className="p-7 md:p-8">
-                  <item.icon className="w-6 h-6 text-rose-400 mb-4" />
+                  <item.icon className={`w-6 h-6 mb-4 ${styles.icon}`} aria-hidden="true" />
                   <h3 className="text-xl md:text-2xl font-bold text-white mb-3">{item.title}</h3>
                   <p className="text-stone-300 leading-relaxed mb-5">{item.text}</p>
                   <Link
                     href={item.cta.href}
-                    className="inline-flex items-center gap-2 text-rose-300/90 hover:text-rose-200 font-semibold"
+                    className={`inline-flex items-center gap-2 font-semibold ${styles.accentLink} ${styles.focusRing}`}
                   >
-                    {item.cta.label} <ArrowRight className="w-4 h-4" />
+                    {item.cta.label} <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </Link>
                 </div>
               </SoftCard>
@@ -772,7 +853,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="relative z-10 py-16 md:py-24 overflow-hidden">
+      <section lang={language} className="relative z-10 py-16 md:py-24 overflow-hidden">
         <div className="max-w-6xl mx-auto px-6">
           <SectionTitle
             eyebrow={currentCopy.archive.eyebrow}
@@ -785,11 +866,18 @@ export default function AboutPage() {
             <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-stone-950 to-transparent z-10 pointer-events-none" />
             <div className="absolute right-0 top-0 bottom-0 w-24 bg-gradient-to-l from-stone-950 to-transparent z-10 pointer-events-none" />
 
-            <div className="overflow-x-auto scrollbar-hide">
+            <div
+              className={`overflow-x-auto scrollbar-hide ${styles.archive}`}
+              role="region"
+              aria-label={currentCopy.archive.regionLabel}
+              tabIndex={0}
+              onKeyDown={browseArchive}
+            >
               <div className="flex gap-4 md:gap-6 py-4 pr-10 min-w-max">
                 {[...shuffledImages, ...shuffledImages].map((src, index) => (
                   <motion.div
                     key={`strip-${index}`}
+                    aria-hidden={index >= shuffledImages.length ? true : undefined}
                     className="relative flex-shrink-0 w-44 md:w-60 aspect-[3/4] bg-rose-50 p-2 pb-12 shadow-2xl shadow-rose-950/30 rounded-xl ring-1 ring-rose-200/50"
                     style={{ rotate: `${stripRotations[index]}deg` }}
                     whileHover={reduceMotion ? undefined : { scale: 1.06, rotate: 0, y: -10, zIndex: 10 }}
@@ -798,7 +886,7 @@ export default function AboutPage() {
                     <div className="relative w-full h-full overflow-hidden rounded-lg">
                       <Image
                         src={src}
-                        alt={`origins moment ${index + 1}`}
+                        alt={index >= shuffledImages.length ? "" : `origins moment ${index + 1}`}
                         fill
                         className="object-cover"
                         sizes="240px"
@@ -815,7 +903,7 @@ export default function AboutPage() {
           </div>
 
           <div className="mt-10 max-w-xl mx-auto">
-            <div className="bg-rose-100/10 p-6 rounded-2xl backdrop-blur-sm border border-rose-600/20">
+            <div className={`p-6 rounded-2xl backdrop-blur-sm border ${styles.callout}`}>
               <p className="text-stone-300 text-sm md:text-base leading-relaxed">
                 {currentCopy.archive.callout}
               </p>
@@ -824,9 +912,10 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="relative z-10 py-24 md:py-40">
+      <section lang={language} className="relative z-10 py-24 md:py-40">
         <motion.div
           className="max-w-4xl mx-auto px-6"
+          data-about-reveal
           initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 22 }}
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
@@ -839,18 +928,18 @@ export default function AboutPage() {
             <div className="max-w-2xl mx-auto space-y-3 text-left md:text-center">
               <p className="text-lg md:text-xl text-stone-300 leading-relaxed">{currentCopy.contact.p1}</p>
               <p className="text-base md:text-lg text-stone-400 leading-relaxed">{currentCopy.contact.p2}</p>
-              <p className="text-lg text-rose-300 font-semibold">{currentCopy.contact.p3}</p>
+              <p className={`text-lg font-semibold ${styles.accentText}`}>{currentCopy.contact.p3}</p>
             </div>
           </div>
 
           <div className="grid md:grid-cols-2 gap-6 mb-12">
             <motion.a
               href={`mailto:${currentCopy.contact.email}`}
-              className="group"
+              className={`group rounded-2xl ${styles.focusRing}`}
               whileHover={reduceMotion ? undefined : { y: -4 }}
             >
-              <div className="bg-white/5 border border-white/15 rounded-2xl p-8 hover:bg-white hover:border-white transition-all duration-300 text-center h-full flex flex-col justify-center">
-                <div className="text-4xl mb-4">✉️</div>
+              <div className="bg-white/5 border border-white/15 rounded-2xl p-8 hover:bg-white hover:border-white transition-all duration-300 motion-reduce:transition-none text-center h-full flex flex-col justify-center">
+                <div className="text-4xl mb-4" aria-hidden="true">✉️</div>
                 <h3 className="text-xl font-bold text-white group-hover:text-stone-900 transition-colors mb-2">
                   {currentCopy.contact.cards.emailTitle}
                 </h3>
@@ -864,11 +953,11 @@ export default function AboutPage() {
               href={currentCopy.contact.instagram}
               target="_blank"
               rel="noopener noreferrer"
-              className="group"
+              className={`group rounded-2xl ${styles.focusRing}`}
               whileHover={reduceMotion ? undefined : { y: -4 }}
             >
-              <div className="bg-white/5 border border-white/15 rounded-2xl p-8 hover:bg-white hover:border-white transition-all duration-300 text-center h-full flex flex-col justify-center">
-                <div className="text-4xl mb-4">📱</div>
+              <div className="bg-white/5 border border-white/15 rounded-2xl p-8 hover:bg-white hover:border-white transition-all duration-300 motion-reduce:transition-none text-center h-full flex flex-col justify-center">
+                <div className="text-4xl mb-4" aria-hidden="true">📱</div>
                 <h3 className="text-xl font-bold text-white group-hover:text-stone-900 transition-colors mb-2">
                   {currentCopy.contact.cards.instagramTitle}
                 </h3>
@@ -883,21 +972,22 @@ export default function AboutPage() {
             <p className="text-stone-500 text-sm">{currentCopy.contact.orVibe}</p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               {currentCopy.contact.buttons.map((b) => (
-                <Link key={b.href} href={b.href}>
-                  <motion.button
-                    className="px-8 py-3 bg-stone-900/40 border border-white/15 text-white font-semibold rounded-full hover:bg-stone-900/60 transition-colors"
-                    whileHover={reduceMotion ? undefined : { scale: 1.02 }}
-                    whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                    type="button"
-                  >
-                    {b.label}
-                  </motion.button>
-                </Link>
+                <MotionLink
+                  key={b.href}
+                  href={b.href}
+                  className={`inline-block text-center px-8 py-3 bg-stone-900/40 border border-white/15 text-white font-semibold rounded-full hover:bg-stone-900/60 transition-colors ${styles.focusRing}`}
+                  whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                >
+                  {b.label}
+                </MotionLink>
               ))}
             </div>
           </div>
         </motion.div>
       </section>
+      </main>
+      </MotionConfig>
     </PageLayout>
   );
 }

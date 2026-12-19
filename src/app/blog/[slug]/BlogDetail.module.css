@@ -1,0 +1,76 @@
+/* Story page colours follow the shared warm --or-* palette; fallbacks mirror index.css. */
+.page {
+  --story-ink: var(--or-ink, #0c0a0b);
+  --story-panel: var(--or-panel, #1a1617);
+  --story-raised: var(--or-raised, #241e1e);
+  --story-text: var(--or-text, #f8f5f1);
+  --story-muted: var(--or-muted, #d1c9c5);
+  --story-quiet: var(--or-quiet, #b4a9a5);
+  --story-accent: var(--or-accent, #f2ccae);
+  --story-edge: var(--or-edge, rgb(244 232 220 / 18%));
+  background-color: var(--story-ink);
+  color: var(--story-text);
+}
+
+.backdrop { background-color: var(--story-ink); }
+.wash { background: linear-gradient(135deg, rgb(242 204 174 / 7%), transparent 50%, rgb(255 128 109 / 6%)); }
+.glowWarm { background-color: rgb(242 204 174 / 6%); }
+.glowEmber { background-color: rgb(255 128 109 / 5%); }
+.glowAsh { background-color: rgb(36 30 30 / 40%); }
+.heroFade { background: linear-gradient(180deg, transparent, rgb(12 10 11 / 30%), var(--story-ink)); }
+
+/* Sits under the fixed main nav on narrow screens so both stay tappable. */
+.back {
+  position: fixed;
+  z-index: 50;
+  top: calc(env(safe-area-inset-top, 0px) + 76px);
+  left: 16px;
+}
+@media (min-width: 1024px) {
+  .back { top: calc(env(safe-area-inset-top, 0px) + 24px); left: 24px; }
+}
+.backLink {
+  min-height: 44px;
+  color: var(--story-text);
+  background-color: rgb(26 22 23 / 72%);
+  border: 1px solid var(--story-edge);
+}
+.backLink:hover { background-color: var(--story-raised); }
+.backLink:focus-visible,
+.relatedCard:focus-visible {
+  outline: 2px solid var(--story-accent);
+  outline-offset: 3px;
+}
+
+.panel {
+  background-color: rgb(26 22 23 / 82%);
+  border: 1px solid rgb(244 232 220 / 10%);
+}
+.badge {
+  background-color: var(--story-accent);
+  color: var(--story-ink);
+  border: 1px solid rgb(242 204 174 / 40%);
+}
+.title { color: var(--story-text); overflow-wrap: anywhere; }
+.meta { color: var(--story-muted); border-color: rgb(244 232 220 / 10%); }
+.avatar { background-color: var(--story-accent); color: var(--story-ink); }
+.iconRing { background-color: var(--story-raised); border: 1px solid rgb(244 232 220 / 10%); color: var(--story-accent); }
+.label { color: var(--story-quiet); }
+.value { color: var(--story-text); overflow-wrap: anywhere; }
+.body { color: var(--story-muted); overflow-wrap: anywhere; }
+.divider { border-color: rgb(244 232 220 / 10%); }
+.tag {
+  background-color: rgb(36 30 30 / 70%);
+  border: 1px solid rgb(244 232 220 / 10%);
+  color: var(--story-muted);
+  overflow-wrap: anywhere;
+}
+
+.relatedCard {
+  background-color: rgb(26 22 23 / 82%);
+  border: 1px solid rgb(244 232 220 / 10%);
+}
+.relatedCard:hover { background-color: var(--story-raised); border-color: rgb(244 232 220 / 30%); }
+.relatedTitle { color: var(--story-text); overflow-wrap: anywhere; }
+.relatedCard:hover .relatedTitle { color: var(--story-accent); }
+.relatedExcerpt { color: var(--story-muted); }

@@ -1,0 +1,155 @@
+/* /blog gallery: original Swiper composition, colours on the shared --or-* palette (fallbacks mirror index.css). */
+.ourworld {
+  --gallery-ink: var(--or-ink, #0c0a0b);
+  --gallery-panel: var(--or-panel, #1a1617);
+  --gallery-text: var(--or-text, #f8f5f1);
+  --gallery-muted: var(--or-muted, #d1c9c5);
+  --gallery-accent: var(--or-accent, #f2ccae);
+  --gallery-edge: var(--or-edge, rgb(244 232 220 / 18%));
+  --gallery-glass: var(--or-glass, rgb(25 22 23 / 86%));
+  --gallery-top: clamp(88px, 60dvh - 246px, 330px);
+  --gallery-size: min(500px, 88vw, 100dvh - 260px);
+}
+
+.empty {
+  background-color: color-mix(in srgb, var(--or-panel, #1a1617) 60%, transparent);
+  border: 1px solid var(--or-edge, rgb(244 232 220 / 18%));
+  color: var(--or-muted, #d1c9c5);
+}
+
+.watermark { color: color-mix(in srgb, var(--gallery-text) 20%, transparent); }
+.caption { padding-bottom: calc(clamp(110px, 25dvh - 90px, 150px) + env(safe-area-inset-bottom, 0px)); }
+.tagline { color: var(--gallery-text); text-shadow: 0 1px 5px var(--gallery-ink); }
+.title { color: var(--gallery-text); overflow-wrap: anywhere; }
+.frame { background-color: var(--gallery-panel); }
+.shade { background-color: color-mix(in srgb, var(--gallery-ink) 20%, transparent); }
+.scrim { background-color: color-mix(in srgb, var(--gallery-ink) 40%, transparent); }
+
+.postLink:focus-visible {
+  outline: 2px solid var(--gallery-accent);
+  outline-offset: -4px;
+}
+
+/* Keep this control with the pictures and clear of the audio controls below. */
+.motionToggle {
+  position: absolute;
+  z-index: 20;
+  right: max(24px, env(safe-area-inset-right, 0px));
+  top: calc(var(--gallery-top) + 12px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  color: var(--gallery-text);
+  background-color: var(--gallery-glass);
+  border: 1px solid var(--gallery-edge);
+  backdrop-filter: blur(8px);
+}
+.motionToggle:hover { background-color: var(--gallery-panel); }
+.motionToggle:focus-visible {
+  outline: 2px solid var(--gallery-accent);
+  outline-offset: 3px;
+}
+.ourworld :global(.swiper) {
+  padding: var(--gallery-top) 0 0;
+  height: 100vh;
+  height: 100dvh;
+  perspective: 2000px;
+}
+.ourworld :global(.swiper-wrapper) {
+  transform-style: preserve-3d;
+}
+.ourworld :global(.swiper-slide) {
+  width: var(--gallery-size);
+  height: var(--gallery-size);
+  overflow: hidden;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease, box-shadow 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+  transform-style: preserve-3d;
+}
+@media (max-width: 639px) {
+  .ourworld {
+    --gallery-top: 120px;
+    --gallery-size: min(500px, 88vw, 100dvh - 280px);
+  }
+  .caption { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .motionToggle { right: calc(6vw + 10px); }
+}
+@media (max-height: 520px) {
+  .ourworld {
+    --gallery-top: calc(82px + env(safe-area-inset-top, 0px));
+    --gallery-size: min(88vw, max(142px, 100dvh - 196px));
+  }
+  .caption { display: none; }
+  .scrim { padding: 10px; }
+  .title { font-size: clamp(14px, 4.5dvh, 20px); }
+  .motionToggle { right: max(8px, env(safe-area-inset-right, 0px)); }
+}
+.ourworld :global(.swiper-slide-active) {
+  transform: rotateX(0deg) rotateY(0deg);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+  z-index: 10;
+}
+.ourworld :global(.swiper-slide-prev) {
+  transform: rotateY(-10deg) translateZ(-50px);
+  filter: brightness(0.8);
+}
+.ourworld :global(.swiper-slide-next) {
+  transform: rotateY(10deg) translateZ(-50px);
+  filter: brightness(0.8);
+}
+.ourworld :global(.swiper-slide:not(.swiper-slide-active):not(.swiper-slide-prev):not(.swiper-slide-next)) {
+  transform: rotateY(5deg) translateZ(-100px);
+  filter: brightness(0.6);
+}
+
+/* Horizontal swipe - rotateY */
+.ourworld:global(.fast-swipe-horizontal) :global(.swiper-slide-active) {
+  transform: rotateY(10deg) translateZ(-50px) !important;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+.ourworld:global(.fast-swipe-horizontal) :global(.swiper-slide-prev) {
+  transform: rotateY(-15deg) translateZ(-80px) !important;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+.ourworld:global(.fast-swipe-horizontal) :global(.swiper-slide-next) {
+  transform: rotateY(15deg) translateZ(-80px) !important;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+/* Vertical swipe - rotateX */
+.ourworld:global(.fast-swipe-vertical) :global(.swiper-slide-active) {
+  transform: rotateX(10deg) translateZ(-50px) !important;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+.ourworld:global(.fast-swipe-vertical) :global(.swiper-slide-prev) {
+  transform: rotateX(-15deg) translateZ(-80px) !important;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+.ourworld:global(.fast-swipe-vertical) :global(.swiper-slide-next) {
+  transform: rotateX(15deg) translateZ(-80px) !important;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+/* Before Swiper initialises (or without JS) the same strip scrolls natively, so every post link stays reachable. */
+.ourworld :global(.swiper:not(.swiper-initialized) .swiper-wrapper) {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+.ourworld :global(.swiper:not(.swiper-initialized) .swiper-slide) {
+  margin-right: 10px;
+  scroll-snap-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ourworld :global(.swiper-slide),
+  .ourworld:global(.fast-swipe) :global(.swiper-slide) {
+    transition: none !important;
+  }
+}
+
+/* The toggle only works once Swiper runs; hide it in the no-JS fallback. */
+.ourworld:has(:global(.swiper:not(.swiper-initialized))) .motionToggle { display: none; }

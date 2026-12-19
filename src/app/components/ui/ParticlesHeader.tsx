@@ -3,7 +3,7 @@ import Particles from "react-tsparticles";
 import { loadSlim } from "tsparticles-slim";
 import type { Engine } from "tsparticles-engine";
 
-const ParticlesHeader = () => {
+const ParticlesHeader = ({ warm = false }: { warm?: boolean }) => {
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ const ParticlesHeader = () => {
         fpsLimit: 60,
         particles: {
           color: {
-            value: ["#60a5fa", "#38bdf8", "#22d3ee"], // blue-400, sky-400, cyan-400
+            value: warm ? ["#f2ccae", "#ff806d", "#d1c9c5"] : ["#60a5fa", "#38bdf8", "#22d3ee"],
           },
           move: {
             direction: "bottom-right",
@@ -58,7 +58,7 @@ const ParticlesHeader = () => {
             trail: {
               enable: true,
               length: isMobile ? 10 : 15,
-              fillColor: "#020617" // slate-950 - much darker
+              fillColor: warm ? "#0c0a0b" : "#020617"
             },
           },
           number: {
@@ -146,4 +146,4 @@ const ParticlesHeader = () => {
   );
 };
 
-export default ParticlesHeader; 
+export default ParticlesHeader;
