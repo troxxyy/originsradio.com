@@ -1,56 +1,93 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { useRouter } from 'next/navigation'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import Link from 'next/link'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { artistPath, rosterHref, type relatedArtists } from '../roster'
+import { fetchArtistSetPage, visibleSets } from './archive'
+import { fetchLikeCount, fetchLikeStatus, recordProfileView, toggleLike } from './profile'
+import styles from '../roster.module.css'
+import tone from './profile.module.css'
+import type { PublicArtist } from '@/lib/public-content'
+import { motion } from 'framer-motion'
 import { 
   ArrowLeft, 
   MapPin, 
-  Calendar, 
   ExternalLink, 
-  Play, 
-  Pause,
+  ArrowUpRight,
   Instagram,
   Star,
   Heart,
   Share2,
-  Clock,
   Headphones,
-  Mic,
   Eye
 } from 'lucide-react'
 import PageLayout from '@/components/layout/PageLayout'
-import { useArtistBySlug, useTracksByArtist, useEventsByArtist, useSetsByArtist, useArtistLikeCount, useArtistLikeStatus, useToggleArtistLike } from '@/hooks/use-supabase'
-import ArtistSetItem, { ArtistSetEvent } from '@/components/music/ArtistSetItem'
-import { getSupabaseClient } from '@/lib/supabase'
+import ArtistSetItem, { type ArtistSetEvent } from '@/components/music/ArtistSetItem'
+import { useSetPlayback } from '@/components/music/playback'
+// Public reads and anonymous likes need no sign-in: use the shared session-less
+// client, never @/lib/supabase or @/hooks/use-supabase (GoTrue's lock in Firefox).
+import { publicCatalogue } from '@/lib/public-catalogue'
+import { generateUserId } from '@/lib/browser-identity'
 import { publicMediaUrl } from '@/lib/media-url'
 
-type Props = { artistSlug: string; initialArtist: import('@/lib/public-content').PublicArtist }
+type Props = { initialArtist: PublicArtist; related: ReturnType<typeof relatedArtists> }
 
-export default function ArtistDetailClient({ artistSlug, initialArtist }: Props) {
-  const router = useRouter()
-  const [currentTrack, setCurrentTrack] = useState<string | null>(null)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [audioRef, setAudioRef] = useState<HTMLAudioElement | null>(null)
+function initials(name: string) {
+  const letters = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(word => [...word][0] ?? '')
+  return letters.join('').toLocaleUpperCase('en-GB') || 'OR'
+}
 
-  // Audio player state for sets
-  const [audioRefSet, setAudioRefSet] = useState<HTMLAudioElement | null>(null)
-  const [isPlayingSet, setIsPlayingSet] = useState(false)
-  const [currentSetIndex, setCurrentSetIndex] = useState<number | null>(null)
-  const [trackProgressSet, setTrackProgressSet] = useState<{ [key: number]: number }>({})
-  const [isSeekingSet, setIsSeekingSet] = useState(false)
-  const lastUpdateRefSet = useRef(0)
+// Subscribe once, below the profile. Progress ticks only update the selected
+// card, even after loading another page or returning from a different artist.
+function ProfileSetList({ recordings }: { recordings: ArtistSetEvent[] }) {
+  const playback = useSetPlayback()
+  return (
+    <div className="space-y-4">
+      {recordings.map(recording => (
+        <ArtistSetItem key={recording.id} event={recording} onToggle={playback.toggleSet}
+          current={recording.id === playback.activeSetId ? playback : null} />
+      ))}
+    </div>
+  )
+}
 
-  // Fetch data
-  const { data: artist, isLoading, error } = useArtistBySlug(artistSlug || '', initialArtist)
-  const { data: tracks } = useTracksByArtist(artist?.id || '')
-  const { data: events } = useEventsByArtist(artist?.id || '')
-  const { data: sets } = useSetsByArtist(artist?.id || '')
+export default function ArtistDetailClient({ initialArtist: artist, related }: Props) {
+  // The server already resolved the canonical profile. Give these narrower
+  // paged reads their own cache keys, separate from full admin/catalogue rows.
+  const archive = useInfiniteQuery({
+    queryKey: ['artist-archive', 'sets', artist.id],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => fetchArtistSetPage(publicCatalogue, artist.id, pageParam, signal),
+    getNextPageParam: page => page.nextOffset,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  })
+  const sets = useMemo(() => visibleSets(archive.data?.pages ?? []), [archive.data])
+  const totalSets = archive.data?.pages[0]?.count
 
-  // Like functionality
-  const { data: likeCount = 0 } = useArtistLikeCount(artist?.id || '')
-  const { data: isLiked = false } = useArtistLikeStatus(artist?.id || '')
-  const toggleLikeMutation = useToggleArtistLike()
+  // Anonymous likes: same RPCs and cache keys as the shared hooks. The browser
+  // identity is read after hydration and survives blocked storage in memory.
+  const queryClient = useQueryClient()
+  const [userId, setUserId] = useState('')
+  useEffect(() => { setUserId(generateUserId()) }, [])
+  const countKey = ['artist-like-count', artist.id]
+  const statusKey = ['artist-like-status', artist.id, userId]
+  const { data: likeCount } = useQuery({
+    queryKey: countKey,
+    queryFn: () => fetchLikeCount(publicCatalogue, artist.id),
+    enabled: !!publicCatalogue,
+    staleTime: 30 * 1000,
+    retry: 1,
+  })
+  const { data: isLiked, isError: likeStatusUnavailable, refetch: checkLike } = useQuery({
+    queryKey: statusKey,
+    queryFn: () => fetchLikeStatus(publicCatalogue, artist.id, userId),
+    enabled: !!publicCatalogue && !!userId,
+    staleTime: 30 * 1000,
+    retry: 1,
+  })
 
   const computePeaksUrlFromAudio = (audioUrl: string | null | undefined): string | undefined => {
     if (!audioUrl) return undefined
@@ -66,56 +103,23 @@ export default function ArtistDetailClient({ artistSlug, initialArtist }: Props)
     }
   }
 
-  const setsEvents: ArtistSetEvent[] = (sets || []).map((set, index) => ({
-    title: set.title,
-    artist: artist?.name || 'Unknown Artist',
-    date: set.release_date ? new Date(set.release_date).toLocaleDateString('en-US', {
-      year: 'numeric', month: 'long', day: 'numeric'
-    }) : '',
-    delay: `${index * 0.2}s`,
-    audioSrc: set.audio_url,
+  const recordings: ArtistSetEvent[] = sets.map(set => ({
+    id: set.id,
+    title: set.title || 'DJ set',
+    artist: artist.name,
+    artistSlug: artist.slug,
+    artistPhoto: artist.photo_url,
+    artistLocation: artist.location,
+    audioUrl: set.audio_url.trim(),
+    duration: set.duration,
+    date: set.release_date,
     peaksUrl: set.peaks_url || computePeaksUrlFromAudio(set.audio_url),
-    artistPhoto: artist?.photo_url || undefined,
     setNumber: set.set_number,
-    artistSlug: artist?.name ? artistSlug : undefined,
-    artistLocation: artist?.location || undefined
   }))
 
-  // DJ-specific stats calculations
-  const totalTracks = tracks?.length || 0
-  const totalSets = sets?.length || 0
-  const totalEvents = events?.length || 0
-  const totalDuration = tracks?.reduce((acc, track) => acc + (track.duration || 0), 0) || 0
-  const averageTrackLength = totalTracks > 0 ? Math.round(totalDuration / totalTracks) : 0
-  const upcomingEvents = events?.filter(event => event.upcoming) || []
-  const pastEvents = events?.filter(event => !event.upcoming) || []
-  
-  // Use real data from database
-  const artistViews = artist?.views_count || 0
-  
-  // Calculate total plays from real track and set views
-  const trackViews = tracks?.reduce((acc, track) => acc + (track.views_count || 0), 0) || 0
-  const setViews = sets?.reduce((acc, set) => acc + (set.views_count || 0), 0) || 0
-  const totalPlays = trackViews + setViews + artistViews
-  
-  // Calculate followers based on real engagement
-  const baseFollowers = 1000
-  const engagementMultiplier = (totalPlays / 100) + (totalEvents * 50) + (totalTracks * 20)
-  const calculatedFollowers = Math.max(baseFollowers, Math.floor(engagementMultiplier))
-  
-  // DJ-specific data calculated from real metrics
-  const djStats = {
-    genres: artist?.genre || ['House', 'Techno', 'Progressive'],
-    equipment: ['Pioneer CDJ-3000', 'DJM-900NXS2', 'Serato DJ Pro'],
-    mixingStyle: 'Harmonic mixing with smooth transitions',
-    residency: artist?.location ? `${artist.location} Underground` : 'Freelance',
-    followers: calculatedFollowers,
-    totalPlays: totalPlays,
-    certifications: ['Ableton Certified', 'Pioneer DJ School'],
-    awards: ['Best Underground DJ 2023', 'Local Hero Award']
-  }
-
-
+  const socialLinks = Object.entries(artist.social_links ?? {})
+    .filter(([platform, url]) => ['instagram', 'soundcloud'].includes(platform) &&
+      typeof url === 'string' && /^https?:\/\//i.test(url))
 
   const bookingMailto = (() => {
     const subject = encodeURIComponent(`DJ booking request - ${artist?.name ?? 'artist'}`)
@@ -136,182 +140,8 @@ export default function ArtistDetailClient({ artistSlug, initialArtist }: Props)
     return `mailto:info@originsradio.com?subject=${subject}&body=${body}`
   })()
 
-  const handlePlaySet = async (index: number) => {
-    if (!setsEvents[index]) return
-    
-    const allAudioElements = document.querySelectorAll('audio')
-    allAudioElements.forEach(audio => {
-      if (audio !== audioRefSet) {
-        audio.pause()
-      }
-    })
-
-    if (audioRefSet) {
-      if (isPlayingSet && currentSetIndex === index) {
-        audioRefSet.pause()
-        setIsPlayingSet(false)
-      } else {
-        if (currentSetIndex !== index) {
-          audioRefSet.src = setsEvents[index].audioSrc
-          setCurrentSetIndex(index)
-          setTrackProgressSet(prev => ({ ...prev, [index]: 0 }))
-          try {
-            await audioRefSet.load()
-          } catch (error) {
-            console.error('Error loading audio:', error)
-            return
-          }
-        }
-        try {
-          await audioRefSet.play()
-          setIsPlayingSet(true)
-        } catch (error) {
-          console.error('Error playing audio:', error)
-        }
-      }
-    } else {
-      const audio = new Audio(setsEvents[index].audioSrc)
-      audio.addEventListener('ended', () => {
-        setIsPlayingSet(false)
-      })
-      audio.addEventListener('error', (e) => {
-        console.error('Audio error:', e)
-        setIsPlayingSet(false)
-      })
-      setAudioRefSet(audio)
-      setCurrentSetIndex(index)
-      setTrackProgressSet(prev => ({ ...prev, [index]: 0 }))
-      try {
-        await audio.play()
-        setIsPlayingSet(true)
-      } catch (error) {
-        console.error('Error playing audio:', error)
-      }
-    }
-  }
-
-  const handleSeekSet = (percentage: number) => {
-    if (
-      audioRefSet &&
-      currentSetIndex !== null &&
-      audioRefSet.duration &&
-      !isNaN(audioRefSet.duration) &&
-      audioRefSet.duration > 0
-    ) {
-      setIsSeekingSet(true)
-      const newTime = (percentage / 100) * audioRefSet.duration
-      
-      try {
-        audioRefSet.currentTime = newTime
-        setTimeout(() => {
-          const actualTime = audioRefSet.currentTime
-          const actualPercentage = (actualTime / audioRefSet.duration) * 100
-          setTrackProgressSet(prev => ({ ...prev, [currentSetIndex]: actualPercentage }))
-        }, 10)
-        
-      } catch (error) {
-        console.warn('Seek error:', error)
-      }
-      
-      setTimeout(() => {
-        setIsSeekingSet(false)
-      }, 100)
-    }
-  }
-
-  useEffect(() => {
-    const audio = audioRefSet
-    if (!audio) return
-
-    const updateProgress = () => {
-      if (isSeekingSet || currentSetIndex === null) return
-      const now = Date.now()
-      
-      if (now - lastUpdateRefSet.current >= 100) {
-        if (audio.duration && !isNaN(audio.duration)) {
-          const currentProgress = (audio.currentTime / audio.duration) * 100
-          const lastProgress = trackProgressSet[currentSetIndex] || 0
-          if (Math.abs(currentProgress - lastProgress) > 0.05) {
-            setTrackProgressSet(prev => ({ ...prev, [currentSetIndex]: currentProgress }))
-          }
-        }
-        lastUpdateRefSet.current = now
-      }
-    }
-
-    const handleEnded = () => {
-      setIsPlayingSet(false)
-    }
-
-    const handleError = (e: Event) => {
-      console.error('Audio error:', e)
-      setIsPlayingSet(false)
-    }
-
-    audio.addEventListener('timeupdate', updateProgress)
-    audio.addEventListener('ended', handleEnded)
-    audio.addEventListener('error', handleError)
-
-    return () => {
-      audio.removeEventListener('timeupdate', updateProgress)
-      audio.removeEventListener('ended', handleEnded)
-      audio.removeEventListener('error', handleError)
-    }
-  }, [audioRefSet, currentSetIndex, isSeekingSet])
-
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [])
-
-  // Increment views when profile is visited
-  useEffect(() => {
-    if (artist && artist.id) {
-      const incrementViews = async () => {
-        try {
-          const supabase = getSupabaseClient()
-          const { error } = await supabase
-            .from('artists')
-            .update({ views_count: (artist.views_count || 0) + 1 })
-            .eq('id', artist.id)
-          
-          if (error) {
-            console.error('Error incrementing views:', error)
-          }
-        } catch (error) {
-          console.error('Error incrementing views:', error)
-        }
-      }
-      
-      incrementViews()
-    }
-  }, [artist?.id])
-
-  const handlePlayTrack = (track: any) => {
-    if (audioRef) {
-      audioRef.pause()
-    }
-
-    const audio = new Audio(track.audio_url)
-    audio.addEventListener('ended', () => {
-      setIsPlaying(false)
-      setCurrentTrack(null)
-    })
-
-    audio.play().then(() => {
-      setIsPlaying(true)
-      setCurrentTrack(track.id)
-      setAudioRef(audio)
-    }).catch(error => {
-      console.error('Error playing track:', error)
-    })
-  }
-
-  const handlePauseTrack = () => {
-    if (audioRef) {
-      audioRef.pause()
-      setIsPlaying(false)
-    }
-  }
+  // Count the visit against the live total, never the server-rendered snapshot.
+  useEffect(() => { void recordProfileView(publicCatalogue, artist.id) }, [artist.id])
 
   const getSocialIcon = (platform: string) => {
     switch (platform) {
@@ -324,104 +154,95 @@ export default function ArtistDetailClient({ artistSlug, initialArtist }: Props)
     }
   }
 
-  const handleToggleLike = () => {
-    if (artist?.id) {
-      toggleLikeMutation.mutate({ artistId: artist.id })
+  // A failed portrait falls back to its initials once; no placeholder retries.
+  // An error that fired before hydration is caught from the element itself.
+  const photoRef = useRef<HTMLImageElement>(null)
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null)
+  const showPhoto = !!artist.photo_url && failedPhoto !== artist.photo_url
+  useEffect(() => {
+    const img = photoRef.current
+    if (artist.photo_url && img?.complete && img.naturalWidth === 0) setFailedPhoto(artist.photo_url)
+  }, [artist.photo_url])
+
+  const [shareMessage, setShareMessage] = useState('')
+  const shareProfile = async () => {
+    const url = new URL(artistPath(artist.slug), window.location.origin).href
+    setShareMessage('')
+    try {
+      if (navigator.share) await navigator.share({ title: artist.name, url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setShareMessage('Profile link copied')
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return
+      setShareMessage(url)
     }
   }
 
-  if (isLoading) {
-    return (
-      <PageLayout>
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-center py-20"
-          >
-            <div className="w-16 h-16 border-4 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-4"></div>
-            <div className="text-white text-xl font-medium">Loading DJ profile...</div>
-          </motion.div>
-        </div>
-      </PageLayout>
-    )
-  }
+  // One toggle per click: no retries (the RPC is not idempotent), and a ref
+  // blocks a second click that lands before the disabled state renders.
+  const likeInFlight = useRef(false)
+  const toggleLikeMutation = useMutation({
+    // A slow background read started before this tap must not revert it.
+    onMutate: async () => {
+      await Promise.all([statusKey, countKey].map(queryKey => queryClient.cancelQueries({ queryKey })))
+    },
+    mutationFn: () => toggleLike(publicCatalogue, artist.id, userId),
+    retry: 0,
+    onSuccess: liked => {
+      const before = queryClient.getQueryData<boolean>(statusKey)
+      queryClient.setQueryData(statusKey, liked)
+      if (before !== undefined && before !== liked) {
+        queryClient.setQueryData<number>(countKey, count => count == null ? count : Math.max(0, count + (liked ? 1 : -1)))
+      }
+    },
+    onError: () => {
+      // The server may still have applied it: show the stored state, not a guess.
+      setShareMessage('Could not confirm your like. Check the status before trying again.')
+      void queryClient.invalidateQueries({ queryKey: statusKey })
+    },
+    onSettled: () => {
+      likeInFlight.current = false
+      void queryClient.invalidateQueries({ queryKey: countKey })
+    },
+  })
+  const likesReady = !!publicCatalogue && !!userId
 
-  if (error || !artist) {
-    return (
-      <PageLayout>
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-center py-20"
-          >
-            <div className="w-24 h-24 bg-[#d4153e]/20 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Headphones className="w-12 h-12 text-[#d4153e]" />
-            </div>
-            <h1 className="text-3xl font-bold text-white mb-4">DJ not found</h1>
-            <p className="text-gray-400 mb-8">The DJ you're looking for doesn't exist or has been removed.</p>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => router.push('/artists')}
-              className="px-8 py-4 bg-white/10 border border-white/20 rounded-xl text-white font-semibold hover:bg-white/20 transition-all shadow-lg"
-            >
-              Back to DJs
-            </motion.button>
-          </motion.div>
-        </div>
-      </PageLayout>
-    )
+  const handleToggleLike = () => {
+    if (!likesReady || likeInFlight.current) return
+    if (likeStatusUnavailable || isLiked === undefined) {
+      void checkLike()
+      return
+    }
+    likeInFlight.current = true
+    setShareMessage('')
+    toggleLikeMutation.mutate()
   }
 
   return (
     <PageLayout>
-      {/* Cyan/teal background for artist pages */}
-      <div className="fixed inset-0 -z-10 pointer-events-none will-change-transform">
-        {/* Deep dark base */}
-        <div className="absolute inset-0 bg-gradient-to-b from-neutral-950 via-stone-950 to-zinc-950"></div>
-        
-        {/* Cyan/teal undertone */}
-        <div className="absolute inset-0 bg-gradient-to-br from-cyan-950/20 via-transparent to-teal-900/30"></div>
-        
-        {/* Top left - cyan glow */}
-        <div className="absolute -left-20 -top-20 w-[500px] h-[500px] rounded-full bg-gradient-to-r from-cyan-700/15 to-teal-800/10 blur-[100px] transform-gpu will-change-transform"></div>
-        
-        {/* Top right - soft teal glow */}
-        <div className="absolute -right-20 top-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-l from-teal-900/12 to-cyan-900/8 blur-[80px] transform-gpu will-change-transform"></div>
-        
-        {/* Center - cyan neutral glow */}
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-gradient-to-r from-cyan-700/10 via-teal-600/8 to-cyan-700/10 blur-[120px] transform-gpu will-change-transform"></div>
-        
-        {/* Bottom left - teal tint */}
-        <div className="absolute -left-20 bottom-1/4 w-[350px] h-[350px] rounded-full bg-gradient-to-r from-teal-600/10 to-cyan-700/8 blur-[80px] transform-gpu will-change-transform"></div>
-        
-        {/* Bottom right - cyan glow */}
-        <div className="absolute -right-10 -bottom-20 w-[450px] h-[450px] rounded-full bg-gradient-to-l from-cyan-800/12 via-teal-900/10 to-stone-800/8 blur-[100px] transform-gpu will-change-transform"></div>
-        
+      {/* Warm ink background, shared with the rest of the site */}
+      <div className="fixed inset-0 -z-10 pointer-events-none">
+        <div className={`absolute inset-0 ${tone.backdrop}`}></div>
+
         {/* Subtle noise/grain overlay for organic texture */}
         <div className="absolute inset-0 opacity-[0.025] bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJhIiB4PSIwIiB5PSIwIj48ZmVUdXJidWxlbmNlIGJhc2VGcmVxdWVuY3k9Ii43NSIgc3RpdGNoVGlsZXM9InN0aXRjaCIgdHlwZT0iZnJhY3RhbE5vaXNlIi8+PGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMCIvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNhKSIvPjwvc3ZnPg==')]"></div>
       </div>
       
 
-      <div className="min-h-screen">
+      <main className={`${styles.archive} min-h-screen break-words`} lang="en">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Back Button */}
           <div className="pt-8">
-            <motion.button
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.15 }}
-              whileHover={{ x: -5 }}
-              onClick={() => router.push('/artists')}
-              className="flex items-center gap-3 text-white/80 hover:text-white transition-all duration-200 mb-8 group"
+            <Link href="/artists#roster" prefetch={false}
+              className="inline-flex items-center gap-3 text-white/80 hover:text-white transition-all duration-200 mb-8 group"
             >
               <div className="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center group-hover:bg-white/20 transition-all">
                 <ArrowLeft className="w-5 h-5" />
               </div>
               <span className="font-medium">Back to DJs</span>
-            </motion.button>
+            </Link>
           </div>
 
           {/* Hero Section */}
@@ -433,100 +254,85 @@ export default function ArtistDetailClient({ artistSlug, initialArtist }: Props)
               className="relative"
             >
               <div className="glass backdrop-blur-sm rounded-3xl overflow-hidden border border-white/10 hover:border-white/20 transition-all duration-200 hover:shadow-[0_0_30px_rgba(255,255,255,0.1)] transform-gpu">
-                <div className="relative w-full h-[500px] sm:h-[600px] lg:h-[700px] overflow-hidden bg-black">
-                  <motion.img
-                    initial={{ scale: 1.02 }}
-                    animate={{ scale: 1 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                    src={artist.photo_url || '/placeholder.svg'}
-                    alt={artist.name}
-                    className="w-full h-full object-cover"
-                    style={{ objectPosition: 'center center', willChange: 'transform' }}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/placeholder.svg'
-                    }}
-                  />
+                <div className={`relative w-full h-[500px] sm:h-[600px] lg:h-[700px] overflow-hidden ${tone.portrait}`}>
+                  <span aria-hidden="true" className={tone.monogram}>{initials(artist.name)}</span>
+                  {showPhoto && (
+                    <img
+                      ref={photoRef}
+                      src={artist.photo_url!}
+                      alt={artist.name}
+                      className="relative w-full h-full object-cover"
+                      style={{ objectPosition: 'center center' }}
+                      onError={() => setFailedPhoto(artist.photo_url)}
+                    />
+                  )}
                   
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
                   
-                  {/* Action Buttons - Mobile Optimized */}
-                  <div className="absolute top-4 sm:top-6 right-4 sm:right-6 flex gap-2 sm:gap-3">
-                    <div className="flex items-center gap-1 sm:gap-2">
+                  {/* Keep the badge at the top unless the like count needs the space. */}
+                  <div className="absolute inset-x-3 min-[360px]:inset-x-4 top-4 flex flex-row-reverse flex-wrap items-start gap-x-2 gap-y-4">
+                    <div className={`${styles.enhanced} ml-auto flex gap-2 sm:mt-2 sm:mr-2 sm:gap-3`}>
+                      <div className="flex items-center gap-1 sm:gap-2">
+                        <motion.button
+                          whileHover={{ scale: 1.1 }}
+                          whileTap={{ scale: 0.9 }}
+                          type="button"
+                          aria-label={likeStatusUnavailable ? 'Check like status again' : isLiked ? 'Unlike artist' : 'Like artist'}
+                          aria-pressed={isLiked}
+                          onClick={handleToggleLike}
+                          disabled={!likesReady || (isLiked === undefined && !likeStatusUnavailable) || toggleLikeMutation.isPending}
+                          className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-sm border border-white/20 flex items-center justify-center transition-all touch-manipulation ${
+                            isLiked ? tone.liked : 'bg-white/10 text-white hover:bg-white/20'
+                          } ${toggleLikeMutation.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        >
+                          <Heart className={`w-4 h-4 sm:w-5 sm:h-5 ${isLiked ? 'fill-current' : ''}`} />
+                        </motion.button>
+                        {likeCount != null && (
+                          <span className="bg-black/70 px-2 sm:px-3 py-1 rounded-full text-white text-xs sm:text-sm font-medium border border-white/20">
+                            {likeCount.toLocaleString('en-GB')}
+                          </span>
+                        )}
+                      </div>
+
                       <motion.button
                         whileHover={{ scale: 1.1 }}
                         whileTap={{ scale: 0.9 }}
-                        onClick={handleToggleLike}
-                        disabled={toggleLikeMutation.isPending}
-                        className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-sm border border-white/20 flex items-center justify-center transition-all touch-manipulation ${
-                          isLiked ? 'bg-[#d4153e]/80 text-white' : 'bg-white/10 text-white hover:bg-white/20'
-                        } ${toggleLikeMutation.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        type="button"
+                        aria-label="Share artist profile"
+                        onClick={shareProfile}
+                        className="w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-sm bg-white/10 border border-white/20 flex items-center justify-center text-white hover:bg-white/20 transition-all touch-manipulation"
                       >
-                        <Heart className={`w-4 h-4 sm:w-5 sm:h-5 ${isLiked ? 'fill-current' : ''}`} />
+                        <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
                       </motion.button>
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="bg-black/50 backdrop-blur-sm px-2 sm:px-3 py-1 rounded-full text-white text-xs sm:text-sm font-medium border border-white/20"
-                      >
-                        {likeCount.toLocaleString()}
-                      </motion.div>
                     </div>
-                    
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => {
-                        if (navigator.share) {
-                          navigator.share({
-                            title: artist?.name || 'DJ',
-                            text: `Check out ${artist?.name} on Origins Radio`,
-                            url: window.location.href,
-                          }).catch((error) => {
-                            console.log('Error sharing:', error)
-                          })
-                        } else {
-                          navigator.clipboard.writeText(window.location.href).then(() => {
-                            alert('Link copied to clipboard!')
-                          }).catch(() => {
-                            const textArea = document.createElement('textarea')
-                            textArea.value = window.location.href
-                            document.body.appendChild(textArea)
-                            textArea.select()
-                            document.execCommand('copy')
-                            document.body.removeChild(textArea)
-                            alert('Link copied to clipboard!')
-                          })
-                        }
-                      }}
-                      className="w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-sm bg-white/10 border border-white/20 flex items-center justify-center text-white hover:bg-white/20 transition-all touch-manipulation"
-                    >
-                      <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </motion.button>
+
+                    {artist.featured && (
+                      <motion.div
+                        initial={false}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: 0.2, delay: 0.05, ease: "easeOut" }}
+                        className="mr-auto z-20"
+                      >
+                        <div className={`${tone.resident} flex items-center gap-1 rounded-full border-2 px-2 py-3 text-xs font-bold shadow-lg backdrop-blur-sm min-[360px]:gap-2 min-[360px]:px-3 min-[360px]:text-sm min-[390px]:px-6`}>
+                          <Star className="w-4 h-4 fill-current" />
+                          <span>RESIDENT DJ</span>
+                        </div>
+                      </motion.div>
+                    )}
                   </div>
-                
-                  {/* Resident Badge */}
-                  {artist.featured && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.2, delay: 0.05, ease: "easeOut" }}
-                      className="absolute top-4 left-4 z-20"
-                    >
-                      <div className="bg-[#d4153e] text-[#FFFFFF] px-6 py-3 rounded-full text-sm font-bold flex items-center gap-2 shadow-lg border-2 border-[#d4153e] backdrop-blur-sm">
-                        <Star className="w-4 h-4 fill-current" />
-                        <span>RESIDENT DJ</span>
-                      </div>
-                    </motion.div>
-                  )}
+
+                  <p role="status" className="absolute bottom-4 right-4 left-4 w-fit max-w-[90%] bg-black/80 rounded-lg p-2 text-sm text-white select-all empty:hidden">
+                    {shareMessage}
+                  </p>
                 </div>
 
                 {/* DJ Info */}
                 <div className="p-6 sm:p-8 lg:p-12">
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
+                  <div className={related.length ? 'grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8' : ''}>
                     {/* Main Info */}
-                    <div className="lg:col-span-2">
+                    <div className="lg:col-span-2 min-w-0">
                       <motion.h1
-                        initial={{ opacity: 0, y: 10 }}
+                        initial={false}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.15, ease: "easeOut" }}
                         className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white mb-4 bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent"
@@ -535,7 +341,7 @@ export default function ArtistDetailClient({ artistSlug, initialArtist }: Props)
                       </motion.h1>
                       
                       <motion.div
-                        initial={{ opacity: 0, y: 10 }}
+                        initial={false}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.15, delay: 0.02, ease: "easeOut" }}
                         className="flex flex-wrap items-center gap-2 sm:gap-4 mb-6"
@@ -546,59 +352,57 @@ export default function ArtistDetailClient({ artistSlug, initialArtist }: Props)
                             <span className="font-medium text-sm sm:text-base">{artist.location}</span>
                           </div>
                         )}
-                        <div className="flex items-center gap-2 text-gray-300 bg-white/5 px-3 sm:px-4 py-2 rounded-full border border-white/10">
-                          <Eye className="w-3 h-3 sm:w-4 sm:h-4" />
-                          <span className="font-medium text-sm sm:text-base">{artistViews.toLocaleString()}</span>
-                        </div>
+                        {artist.views_count != null && (
+                          <div className="flex items-center gap-2 text-gray-300 bg-white/5 px-3 sm:px-4 py-2 rounded-full border border-white/10">
+                            <Eye aria-hidden="true" className="w-3 h-3 sm:w-4 sm:h-4" />
+                            <span className="font-medium text-sm sm:text-base">{artist.views_count.toLocaleString('en-GB')} profile views</span>
+                          </div>
+                        )}
                       </motion.div>
 
                       {artist.genre && artist.genre.length > 0 && (
                         <motion.div
-                          initial={{ opacity: 0, y: 10 }}
+                          initial={false}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.15, delay: 0.03, ease: "easeOut" }}
                           className="flex flex-wrap gap-3 mb-6"
                         >
-                          {artist.genre.slice(0, 5).map((genre, index) => (
-                            <motion.button
-                              key={genre}
-                              initial={{ opacity: 0, scale: 0.95 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              transition={{ duration: 0.15, delay: 0.05 + index * 0.02, ease: "easeOut" }}
-                              type="button"
-                              onClick={() => router.push(`/artists?genre=${encodeURIComponent(genre)}#booking`)}
-                              className="px-4 py-2 bg-white/5 rounded-full text-sm text-white font-medium border border-white/10 backdrop-blur-sm hover:border-[#d4153e]/40 hover:bg-[#d4153e]/10 transition-colors"
-                            >
+                          {[...new Set(artist.genre.filter(Boolean))].map(genre => (
+                            <Link key={genre} prefetch={false}
+                              href={rosterHref({ genre, resident: false, lang: 'en' })}
+                              className={`inline-flex items-center min-h-11 px-4 py-2 bg-white/5 rounded-full text-sm text-white font-medium border border-white/10 backdrop-blur-sm ${tone.genre} transition-colors`}>
                               {genre}
-                            </motion.button>
+                            </Link>
                           ))}
                         </motion.div>
                       )}
 
                       <motion.div
-                        initial={{ opacity: 0, y: 10 }}
+                        initial={false}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.15, delay: 0.05, ease: "easeOut" }}
-                        className="flex flex-col sm:flex-row gap-3 mb-8"
+                        className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mb-8"
                       >
                         <a
                           href={bookingMailto}
-                          className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-[#d4153e] text-stone-950 font-semibold hover:bg-[#d4153e] transition-colors"
+                          className={`inline-flex items-center justify-center px-7 py-3 rounded-full font-semibold transition-colors ${tone.book}`}
                         >
                           book this DJ
                         </a>
-                        <button
-                          type="button"
-                          onClick={() => router.push(`/artists#booking`)}
-                          className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-white/5 border border-white/15 text-white font-semibold hover:bg-white/10 transition-colors"
-                        >
-                          browse artist by genre
-                        </button>
+                        <Link href="/artists#booking" prefetch={false}
+                          className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-white/5 border border-white/15 text-white font-semibold hover:bg-white/10 transition-colors">
+                          browse by genre
+                        </Link>
+                        {sets.length > 0 && (
+                          <a href="#sets" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/5 border border-white/15 text-white font-semibold hover:bg-white/10 transition-colors">
+                            <Headphones aria-hidden="true" size={18} /> Listen to sets
+                          </a>
+                        )}
                       </motion.div>
 
                       {artist.bio && (
                         <motion.p
-                          initial={{ opacity: 0, y: 10 }}
+                          initial={false}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.15, delay: 0.06, ease: "easeOut" }}
                           className="text-gray-300 text-lg leading-relaxed mb-6"
@@ -607,46 +411,21 @@ export default function ArtistDetailClient({ artistSlug, initialArtist }: Props)
                         </motion.p>
                       )}
 
-                      {/* DJ Equipment */}
-                      <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.15, delay: 0.08, ease: "easeOut" }}
-                        className="mb-6"
-                      >
-                        <h3 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
-                          <Mic className="w-5 h-5" />
-                          Equipment
-                        </h3>
-                        <div className="flex flex-wrap gap-2">
-                          {djStats.equipment.slice(0, 2).map((item, index) => (
-                            <span
-                              key={index}
-                              className="px-3 py-1 bg-white/5 rounded-full text-sm text-gray-300 border border-white/10"
-                            >
-                              {item}
-                            </span>
-                          ))}
-                        </div>
-                      </motion.div>
-
                       {/* Social Links */}
-                      {artist.social_links && Object.keys(artist.social_links).length > 0 && (
+                      {socialLinks.length > 0 && (
                         <motion.div
-                          initial={{ opacity: 0, y: 10 }}
+                          initial={false}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.15, delay: 0.1, ease: "easeOut" }}
                           className="flex gap-3"
                         >
-                          {Object.entries(artist.social_links)
-                            .filter(([platform]) => platform === 'instagram' || platform === 'soundcloud')
-                            .slice(0, 2)
-                            .map(([platform, url]) => (
+                          {socialLinks.map(([platform, url]) => (
                               <motion.a
                                 key={platform}
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.95 }}
                                 href={url}
+                                aria-label={platform === 'instagram' ? 'Instagram' : 'SoundCloud'}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-3 bg-white/10 border border-white/20 rounded-xl text-white hover:bg-white/20 transition-all"
@@ -658,219 +437,64 @@ export default function ArtistDetailClient({ artistSlug, initialArtist }: Props)
                       )}
                     </div>
 
-                    {/* DJ Stats Card */}
-                    <div className="space-y-4 sm:space-y-6">
-                      <motion.div
-                        initial={{ opacity: 0, x: 10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.15, delay: 0.05, ease: "easeOut" }}
-                        className="glass backdrop-blur-sm rounded-2xl p-4 sm:p-6 border border-white/10 hover:border-white/20 transition-all duration-200"
-                      >
-                        <h3 className="text-lg sm:text-xl font-semibold text-white mb-4 flex items-center gap-2">
-                          DJ Stats
-                        </h3>
-                        <div className="space-y-3 sm:space-y-4 text-sm sm:text-base">
-                          <div className="flex justify-between">
-                            <span className="text-gray-400">Tracks</span>
-                            <span className="text-white font-semibold">{totalTracks}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-400">Sets</span>
-                            <span className="text-white font-semibold">{totalSets}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-400">Events</span>
-                            <span className="text-white font-semibold">{totalEvents}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-400">Profile Views</span>
-                            <span className="text-white font-semibold">{artistViews.toLocaleString()}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-400">Avg Track Length</span>
-                            <span className="text-white font-semibold">{Math.floor(averageTrackLength / 60)}:{(averageTrackLength % 60).toString().padStart(2, '0')}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-400">Total Plays</span>
-                            <span className="text-white font-semibold">{djStats.totalPlays.toLocaleString()}</span>
-                          </div>
-                        </div>
-                      </motion.div>
-                    </div>
+                    {related.length > 0 && (
+                      <aside aria-labelledby="related-title" className="glass rounded-2xl p-5 self-start">
+                        <h2 id="related-title" className="text-xl font-semibold text-white">Shared genres</h2>
+                        <ul className="mt-3 divide-y divide-white/10">
+                          {related.map(other => (
+                            <li key={other.slug}>
+                              <Link href={artistPath(other.slug)} prefetch={false}
+                                className={`flex items-center justify-between gap-3 py-3 text-white transition-colors ${tone.related}`}>
+                                <span className="min-w-0 font-semibold">
+                                  {other.name}
+                                  <span className="block text-sm font-normal text-gray-300">{other.genres.join(' · ')}</span>
+                                </span>
+                                <ArrowUpRight size={16} className="shrink-0" aria-hidden="true" />
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </aside>
+                    )}
                   </div>
                 </div>
               </div>
             </motion.div>
           </div>
 
-          {/* Sets Section */}
-          {sets && sets.length > 0 ? (
-            <div className="pb-12 sm:pb-16">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: 0.05 }}
-              >
-                <div className="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
-                  <div className="w-1 h-6 sm:h-8 bg-gradient-to-b from-blue-500 to-blue-600 rounded-full"></div>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-white">Latest Sets</h2>
-                  <div className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent"></div>
-                </div>
-                <div className="space-y-4">
-                  {setsEvents.slice(0, 3).map((event, index) => (
-                    <ArtistSetItem
-                      key={index}
-                      event={event}
-                      index={index}
-                      onPlay={handlePlaySet}
-                      onSeek={handleSeekSet}
-                      isPlaying={isPlayingSet && currentSetIndex === index}
-                      progress={trackProgressSet[index] || 0}
-                      elapsedSeconds={currentSetIndex === index && audioRefSet ? audioRefSet.currentTime : undefined}
-                      durationSeconds={currentSetIndex === index && audioRefSet && audioRefSet.duration && !isNaN(audioRefSet.duration) ? audioRefSet.duration : sets?.[index]?.duration || undefined}
-                    />
-                  ))}
-                </div>
-              </motion.div>
+          <section id="sets" aria-labelledby="sets-title" className="pb-12 sm:pb-16 scroll-mt-28" tabIndex={-1}>
+            <div className="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
+              <div className={`w-1 h-6 sm:h-8 rounded-full ${tone.rule}`} />
+              <h2 id="sets-title" className="text-2xl sm:text-3xl font-bold text-white">DJ sets</h2>
+              <div className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent" />
+              <span role="status" className="text-sm text-gray-300">
+                {totalSets != null && totalSets > 0 && `${sets.length} of ${totalSets}`}
+              </span>
             </div>
-          ) : null}
-
-          {/* Tracks Section */}
-          {tracks && tracks.length > 0 ? (
-            <div className="pb-12 sm:pb-16">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: 0.08 }}
-              >
-                <div className="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
-                  <div className="w-1 h-6 sm:h-8 bg-gradient-to-b from-blue-500 to-blue-600 rounded-full"></div>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-white">Latest Tracks</h2>
-                  <div className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent"></div>
-                </div>
-                
-                <div className="space-y-4">
-                  <AnimatePresence>
-                    {tracks.slice(0, 5).map((track, index) => (
-                      <motion.div
-                        key={track.id}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.2, delay: index * 0.03 }}
-                        whileHover={{ scale: 1.02, x: 5 }}
-                        className="glass backdrop-blur-sm rounded-2xl p-4 sm:p-6 border border-white/10 hover:border-white/20 transition-all duration-200 hover:shadow-[0_0_30px_rgba(255,255,255,0.1)] transform-gpu"
-                      >
-                        <div className="flex items-center gap-4 sm:gap-6">
-                          <div className="flex-1 min-w-0">
-                            <h3 className="text-lg sm:text-xl font-bold text-white mb-2 truncate">{track.title}</h3>
-                            <p className="text-gray-400 mb-3 font-medium text-sm sm:text-base">{artist.name}</p>
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-6 text-xs sm:text-sm text-gray-500">
-                              {track.duration && (
-                                <div className="flex items-center gap-2">
-                                  <Clock className="w-3 h-3 sm:w-4 sm:h-4" />
-                                  <span>{Math.floor(track.duration / 60)}:{(track.duration % 60).toString().padStart(2, '0')}</span>
-                                </div>
-                              )}
-                              {track.release_date && (
-                                <div className="flex items-center gap-2">
-                                  <Calendar className="w-3 h-3 sm:w-4 sm:h-4" />
-                                  <span>{new Date(track.release_date).toLocaleDateString()}</span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <motion.button
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => {
-                              if (currentTrack === track.id && isPlaying) {
-                                handlePauseTrack()
-                              } else {
-                                handlePlayTrack(track)
-                              }
-                            }}
-                            className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/10 border border-white/20 flex items-center justify-center hover:bg-white/20 transition-all shadow-lg touch-manipulation flex-shrink-0"
-                          >
-                            {currentTrack === track.id && isPlaying ? (
-                              <Pause className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                            ) : (
-                              <Play className="w-5 h-5 sm:w-6 sm:h-6 text-white ml-0.5 sm:ml-1" />
-                            )}
-                          </motion.button>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-                </div>
-              </motion.div>
-            </div>
-          ) : null}
-
-          {/* Upcoming Events Section */}
-          {upcomingEvents.length > 0 ? (
-            <div className="pb-12 sm:pb-16">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: 0.1 }}
-              >
-                <div className="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
-                  <div className="w-1 h-6 sm:h-8 bg-gradient-to-b from-green-500 to-green-600 rounded-full"></div>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-white">Upcoming Events</h2>
-                  <div className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent"></div>
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                  <AnimatePresence>
-                    {upcomingEvents.slice(0, 4).map((event, index) => (
-                      <motion.div
-                        key={event.id}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.2, delay: index * 0.03 }}
-                        whileHover={{ scale: 1.02, y: -5 }}
-                        className="glass backdrop-blur-sm rounded-2xl overflow-hidden border border-white/10 hover:border-white/20 transition-all duration-200 hover:shadow-[0_0_30px_rgba(255,255,255,0.1)] transform-gpu"
-                      >
-                        <div className="relative h-40 sm:h-48 overflow-hidden">
-                          <img
-                            src={event.image_url || '/placeholder.svg'}
-                            alt={event.title}
-                            className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = '/placeholder.svg'
-                            }}
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-                          
-                          <div className="absolute top-3 sm:top-4 right-3 sm:right-4">
-                            <span className="px-3 sm:px-4 py-1 sm:py-2 bg-green-500/90 text-white text-xs sm:text-sm font-bold rounded-full backdrop-blur-sm">
-                              Upcoming
-                            </span>
-                          </div>
-                        </div>
-                        
-                        <div className="p-4 sm:p-6">
-                          <div className="flex items-center gap-3 mb-3">
-                            <div className="flex items-center gap-2 text-gray-400 bg-white/5 px-2 sm:px-3 py-1 rounded-full">
-                              <Calendar className="w-3 h-3 sm:w-4 sm:h-4" />
-                              <span className="text-xs sm:text-sm font-medium">{new Date(event.date).toLocaleDateString()}</span>
-                            </div>
-                          </div>
-                          
-                          <h3 className="text-lg sm:text-xl font-bold text-white mb-2">{event.title}</h3>
-                          <p className="text-gray-300 mb-3 font-medium text-sm sm:text-base">{event.location}</p>
-                          <p className="text-gray-400 text-xs sm:text-sm leading-relaxed">{event.description?.slice(0, 100)}...</p>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-                </div>
-              </motion.div>
-            </div>
-          ) : null}
+            <noscript><p className="text-gray-300">Enable JavaScript to load and play DJ sets.</p></noscript>
+            {archive.isPending && <p className={`${styles.enhanced} text-gray-300`} role="status">Loading DJ sets…</p>}
+            {archive.isSuccess && !sets.length && (
+              <p className="text-gray-300">
+                No sets have been published here yet.{' '}
+                <Link href="/radio/schedule" prefetch={false} className="underline underline-offset-4">Explore the radio schedule</Link>
+              </p>
+            )}
+            <ProfileSetList recordings={recordings} />
+            {archive.isError && (
+              <p className="text-gray-300 mt-4" role="status">
+                {sets.length ? 'Could not load more sets.' : 'The set archive is temporarily unavailable.'}
+              </p>
+            )}
+            {(archive.hasNextPage || archive.isError) && (
+              <button type="button" disabled={archive.isFetching}
+                className="inline-flex mt-6 rounded-full border border-white/20 px-5 py-3 text-white hover:bg-white/10 disabled:opacity-60"
+                onClick={() => archive.hasNextPage ? archive.fetchNextPage() : archive.refetch()}>
+                {archive.isFetching ? 'Loading…' : archive.isError ? 'Try again' : 'Load more sets'}
+              </button>
+            )}
+          </section>
         </div>
-      </div>
+      </main>
     </PageLayout>
   )
 }
