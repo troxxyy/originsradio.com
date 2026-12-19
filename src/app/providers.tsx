@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from "react"
+import { useState, type PropsWithChildren } from "react"
 import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -13,8 +13,9 @@ import MerchPopup from "@/components/MerchPopup"
 import { AudioVisualizerProvider } from "@/contexts/AudioVisualizerContext"
 import { OrbActivationProvider } from "@/contexts/OrbActivationContext"
 import { MERCH_ENABLED } from "@/lib/site-features"
+import { OriginsGlass, OriginsGlassProvider } from "@/components/OriginsGlass"
 
-const MusicPlayer = dynamic(() => import("@/components/music/MusicPlayer"), {
+const MusicPlayer = dynamic<PropsWithChildren>(() => import("@/components/music/MusicPlayer"), {
   ssr: false,
   loading: () => null,
 })
@@ -39,10 +40,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
               <Toaster />
               <Sonner />
 
-              {MERCH_ENABLED && <MerchPopup />}
-              {pathname !== "/" && !isSnowPage && <Navigation />}
-              {!hideMusicPlayer && <MusicPlayer />}
-              {children}
+              <OriginsGlassProvider enabled={!hideMusicPlayer}>
+                {MERCH_ENABLED && <MerchPopup />}
+                {pathname !== "/" && !isSnowPage && <Navigation />}
+                {!hideMusicPlayer && <MusicPlayer><OriginsGlass /></MusicPlayer>}
+                {children}
+              </OriginsGlassProvider>
             </OrbActivationProvider>
           </AudioVisualizerProvider>
         </TooltipProvider>

@@ -12,7 +12,7 @@ const EventFooter = () => {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="mt-12 sm:mt-20 text-white relative">
+    <footer className="or-footer mt-12 sm:mt-20 relative">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-12">
         {/* Decorative top border with gradient */}
         <div className="h-px bg-gradient-to-r from-transparent via-white/20 to-transparent mb-8 sm:mb-12" />
@@ -37,28 +37,31 @@ const EventFooter = () => {
           <div className="space-y-4">
             <h3 className="text-sm sm:text-base font-semibold uppercase tracking-wide text-white/90">Explore</h3>
             <div className="flex flex-col gap-4">
-              <Link href="/" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 flex items-center gap-2 py-1">
+              <Link prefetch={false} href="/" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 flex items-center gap-2 py-1">
                 <Music className="h-4 w-4" />
                 Live Radio
               </Link>
-              <Link href="/events" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 flex items-center gap-2 py-1">
+              <Link prefetch={false} href="/events" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 flex items-center gap-2 py-1">
                 <Calendar className="h-4 w-4" />
                 Events
               </Link>
-              <Link href="/artists" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 flex items-center gap-2 py-1">
+              <Link prefetch={false} href="/artists" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 flex items-center gap-2 py-1">
                 <Radio className="h-4 w-4" />
                 Artists
               </Link>
-              <Link href="/about" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
+              <Link prefetch={false} href="/about" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
                 About Us
               </Link>
-              <Link href="/radio/schedule" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
+              <Link prefetch={false} href="/radio/schedule" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
                 Radio Programme
               </Link>
-              <Link href="/blog" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
+              <Link prefetch={false} href="/thisweek" onClick={() => trigger('light')} className="text-sm sm:text-base transition-colors duration-200 py-1">
+                This Week
+              </Link>
+              <Link prefetch={false} href="/blog" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
                 Music Stories
               </Link>
-              <Link href="/ankara-elektronik-muzik" lang="tr" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
+              <Link prefetch={false} href="/ankara-elektronik-muzik" lang="tr" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
                 Ankara’da elektronik müzik
               </Link>
             </div>
@@ -78,7 +81,7 @@ const EventFooter = () => {
               </a>
 
               <div className="space-y-3">
-                <div className="text-xs sm:text-sm uppercase tracking-wide text-white/60 mb-3">Follow Us</div>
+                <div className="text-xs sm:text-sm uppercase tracking-wide text-[var(--or-quiet)] mb-3">Follow Us</div>
                 <div className="flex flex-col gap-3">
                   <a
                     href="https://www.youtube.com/@originsradiotr"
@@ -132,7 +135,7 @@ const EventFooter = () => {
                 buttonClassName="px-0 h-auto text-sm sm:text-base text-white/80 hover:text-white underline-offset-4 hover:underline justify-start py-1 min-h-[44px]"
               />
               <div className="mt-4 pt-4 border-t border-white/10">
-                <p className="text-xs sm:text-sm text-white/60 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--or-quiet)] leading-relaxed">
                   Supporting Turkey's electronic music scene since 2023. All content is owned by respective artists and Origins Radio.
                 </p>
               </div>
@@ -143,10 +146,10 @@ const EventFooter = () => {
         {/* Bottom section */}
         <div className="border-t border-white/10 py-6 sm:py-8">
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left">
-            <div className="text-sm sm:text-base text-white/60">
+            <div className="text-sm sm:text-base text-[var(--or-quiet)]">
               © {currentYear} Origins Radio — All rights reserved.
             </div>
-            <div className="text-xs sm:text-sm text-white/50">
+            <div className="text-xs sm:text-sm text-[var(--or-quiet)]">
               Made with ♡ by Origins Radio
             </div>
           </div>
@@ -156,4 +159,4 @@ const EventFooter = () => {
   );
 };
 
-export default EventFooter; 
+export default EventFooter;
