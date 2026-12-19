@@ -1,0 +1,178 @@
+.events {
+  --ink: var(--or-ink, #0c0a0b);
+  --panel: var(--or-panel, #1a1617);
+  --raised: var(--or-raised, #241e1e);
+  --text: var(--or-text, #f8f5f1);
+  --muted: var(--or-muted, #d1c9c5);
+  --quiet: var(--or-quiet, #b4a9a5);
+  --accent: var(--or-accent, #f2ccae);
+  --rule: var(--or-edge, rgb(244 232 220 / 18%));
+  --glass: var(--or-glass, rgb(25 22 23 / 86%));
+  width: min(1160px, 100% - 64px);
+  margin: 24px auto 0;
+  padding-bottom: 160px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.backdrop {
+  background: radial-gradient(ellipse 75% 28rem at 50% 0, var(--or-panel, #1a1617), transparent) var(--or-ink, #0c0a0b);
+}
+.events :is(a, button, input, [tabindex]) { scroll-margin-block: 9rem; }
+.events :is(a, button, input, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.events :is(a, button) { touch-action: manipulation; }
+.events svg { flex: none; }
+.events h2 { font-weight: 700; font-size: clamp(23px, 2.5vw, 32px); line-height: 1.2; letter-spacing: -.015em; }
+/* The short rule under section titles comes from the original page. */
+.events h2::after {
+  content: "";
+  display: block;
+  width: 72px;
+  height: 3px;
+  margin-top: 12px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 30%, transparent));
+}
+
+.poster {
+  text-align: center;
+  padding: clamp(32px, 5vw, 60px) 16px clamp(18px, 3vw, 38px);
+}
+.poster h1 {
+  font-size: clamp(40px, 6vw, 60px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.015em;
+}
+.poster p {
+  max-width: 48rem;
+  margin: 20px auto 0;
+  color: var(--muted);
+  font-size: clamp(16px, 1.6vw, 20px);
+  line-height: 1.5;
+}
+
+.upcoming { padding-block: 36px; border-bottom: 1px solid var(--rule); }
+.intro, .guide, .toolbar, .index, .index nav, .search, .title, .place, .back {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.intro, .toolbar, .index, .title { justify-content: space-between; }
+.intro, .toolbar, .index, .index nav { flex-wrap: wrap; }
+.intro p, .empty p { margin-top: 7px; color: var(--muted); }
+.guide, .back, .empty button { min-height: 44px; color: var(--accent); }
+.guide { gap: 16px; font-size: 15px; }
+.guide b { margin-left: 6px; }
+.guide:hover, .back:hover, .empty button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.upcoming .grid { margin-top: 24px; }
+.archive { padding-top: 38px; }
+.search {
+  flex: 0 1 365px;
+  min-width: 0;
+  gap: 9px;
+  padding-left: 14px;
+  background: var(--glass);
+  border: 1px solid var(--quiet);
+  border-color: color-mix(in srgb, var(--quiet) 68%, var(--ink));
+  color: var(--muted);
+  border-radius: 8px;
+}
+.search input { height: 46px; width: 100%; min-width: 0; background: transparent; color: var(--text); font-size: 16px; }
+.search input::placeholder { color: var(--quiet); text-overflow: ellipsis; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.events .search input:focus-visible { outline: none; }
+.search button { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+.index { margin-top: 18px; font-size: 15px; }
+.index nav { gap: 6px; }
+.index a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--rule);
+  background: var(--glass);
+  border-radius: 24px;
+  padding: 8px 16px;
+  min-height: 44px;
+}
+.index a:hover { background: var(--raised); border-color: var(--accent); }
+.index span, .index p { color: var(--muted); }
+.year { margin-top: 32px; }
+.year h3 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 18px;
+}
+.year h3::after { content: ""; height: 1px; background: var(--rule); flex: 1; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 24px; }
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.card:hover { border-color: var(--accent); }
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/5;
+  background: var(--raised);
+  color: var(--accent);
+  overflow: hidden;
+}
+.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.art img[hidden] { display: none; }
+/* Chromium and Firefox render pseudo-elements on a broken image. Cover the
+   broken-image icon until onError, replayed after hydration, hides it. */
+.art img::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--raised);
+}
+.copy { padding: 16px; }
+.title { align-items: flex-start; gap: 8px; font-size: 17px; line-height: 1.25; }
+.title strong { font-weight: 600; }
+.title svg { color: var(--accent); }
+.date, .place { font-size: 14px; line-height: 1.4; }
+.date { display: flex; align-items: center; gap: 6px; color: var(--accent); margin-bottom: 8px; }
+.place { gap: 6px; margin-top: 12px; color: var(--muted); }
+.back { width: fit-content; margin-top: 32px; }
+.empty { padding-block: 32px; }
+.empty button { margin-top: 12px; }
+
+@media (max-width: 800px) {
+  .events { width: calc(100% - 40px); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .intro { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .upcoming, .empty { padding-block: 24px; }
+  .archive { padding-top: 24px; }
+}
+@media (max-width: 580px) {
+  .events { width: calc(100% - 32px); margin-top: 16px; }
+  .poster p { margin-top: 14px; font-size: 16px; }
+  .search { flex: 1 1 100%; }
+  .index { margin-top: 12px; font-size: 14px; }
+  .index a { padding-inline: 11px; }
+  .year { margin-top: 24px; }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .card { display: grid; grid-template-columns: minmax(84px, 30%) minmax(0, 1fr); align-items: center; }
+  .art { width: 100%; }
+  .copy { padding: 14px 12px; }
+  .title { font-size: 16px; }
+  .title svg { display: none; }
+  .date, .place { font-size: 13px; }
+  .date { margin-bottom: 6px; }
+  .place { margin-top: 8px; }
+}
+@media (scripting: none) { .search { display: none; } }
