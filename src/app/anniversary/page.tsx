@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import PageLayout from "@/components/layout/PageLayout";
-import Navigation from "@/components/Navigation";
 import NaturalBackground from "@/components/ui/NaturalBackground";
 import { Clock, Radio, Calendar, Music, Sparkles, Play } from "lucide-react";
 import { resolveMediaUrl } from "@/lib/media-url";
@@ -219,7 +218,6 @@ export default function AnniversaryPage() {
       <PageLayout>
         <NaturalBackground />
         <ParticlesHeader />
-        <Navigation />
         
         {/* Animated Background Elements */}
         <div className="fixed inset-0 overflow-hidden pointer-events-none">
@@ -403,4 +401,4 @@ export default function AnniversaryPage() {
       `}</style>
     </>
   );
-} 
+}
