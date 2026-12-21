@@ -43,18 +43,6 @@ const copy = {
     },
     booking: {
       cta: "Book a DJ",
-      mailto: {
-        subjectBase: "DJ booking request",
-        genreLabel: "genre / vibe",
-        bodyLines: [
-          "event date:",
-          "venue / city:",
-          "budget:",
-          "preferred DJs (optional):",
-          "notes:",
-        ],
-        openGenre: "open",
-      },
     },
     ui: {
       searchLabel: "Search by artist, genre, location or biography",
@@ -106,18 +94,6 @@ const copy = {
     },
     booking: {
       cta: "DJ rezervasyonu",
-      mailto: {
-        subjectBase: "DJ rezervasyon talebi",
-        genreLabel: "müzik türü",
-        bodyLines: [
-          "etkinlik tarihi:",
-          "mekân / şehir:",
-          "bütçe:",
-          "tercih edilen DJ’ler (opsiyonel):",
-          "notlar:",
-        ],
-        openGenre: "fark etmez",
-      },
     },
     ui: {
       searchLabel: "Sanatçı, tür, konum veya biyografide ara",
@@ -226,10 +202,10 @@ export default function ArtistsPageClient({ roster }: { roster: Roster }) {
   const popularGenres = genres.slice(0, 4);
   const remainingGenres = genres.slice(popularGenres.length);
 
-  const { subjectBase, genreLabel, bodyLines, openGenre } = booking.mailto;
-  const subject = encodeURIComponent(selectedGenre ? `${subjectBase} - ${selectedGenre}` : subjectBase);
-  const body = encodeURIComponent([`${genreLabel}: ${selectedGenre ?? openGenre}`, ...bodyLines].join('\n'));
-  const bookingHref = `mailto:info@originsradio.com?subject=${subject}&body=${body}`;
+  const bookingQuery = new URLSearchParams();
+  if (language === 'en') bookingQuery.set('lang', 'en');
+  if (selectedGenre) bookingQuery.set('genre', selectedGenre);
+  const bookingHref = `/booking${bookingQuery.size ? `?${bookingQuery}` : ''}`;
 
   return (
     <PageLayout customBackground={styles.background}>
@@ -264,7 +240,7 @@ export default function ArtistsPageClient({ roster }: { roster: Roster }) {
 
         <section id="booking" tabIndex={-1} className={styles.filters} aria-label={ui.editFilters}>
           <div className={styles.contacts}>
-            <a href={bookingHref}>{booking.cta} <ArrowUpRight size={16} aria-hidden="true" /></a>
+            <Link href={bookingHref} prefetch={false}>{booking.cta} <ArrowUpRight size={16} aria-hidden="true" /></Link>
             <details>
               <summary>{management.title} <ChevronDown size={16} aria-hidden="true" /></summary>
               <div className={styles.management}>

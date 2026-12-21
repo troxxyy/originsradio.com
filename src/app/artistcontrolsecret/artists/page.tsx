@@ -468,6 +468,13 @@ export default function AdminArtistsPage() {
                 Add Artist
               </button>
                   <a
+                    href="/artistcontrolsecret/bookings"
+                    className="px-4 py-2 bg-white text-black rounded-lg hover:bg-gray-200 transition-all flex items-center gap-2"
+                  >
+                    <FileText className="w-4 h-4" />
+                    Booking Requests
+                  </a>
+                  <a
                     href="/artistcontrolsecret/schedule"
                     className="px-4 py-2 bg-red-500/20 text-red-400 border border-red-500/30 rounded-lg hover:bg-red-500/30 transition-all flex items-center gap-2"
                   >

@@ -16,40 +16,6 @@ function rpcClient(result) {
   return { calls, client: { rpc: async (...args) => { calls.push(args); return typeof result === 'function' ? result() : result } } }
 }
 
-// A tiny in-memory artists table with the PostgREST shapes recordProfileView uses.
-function viewsTable(initial, { writable = true, beforeWrite } = {}) {
-  const row = { id: 'dj', views_count: initial }
-  const calls = []
-  const client = {
-    from(table) {
-      assert.equal(table, 'artists')
-      return {
-        select(columns) {
-          calls.push(['select', columns])
-          return { eq: () => ({ maybeSingle: async () => ({ data: { views_count: row.views_count }, error: null }) }) }
-        },
-        update(values, options) {
-          calls.push(['update', values, options])
-          const filters = []
-          const chain = {
-            eq(column, value) { filters.push([column, value]); return chain },
-            is(column, value) { filters.push([column, value]); return chain },
-            then(resolve) {
-              beforeWrite?.(row)
-              const matches = writable && filters.every(([column, value]) => row[column] === value)
-              if (matches) Object.assign(row, values)
-              calls.push(['filters', ...filters])
-              return Promise.resolve({ error: null, count: matches ? 1 : 0 }).then(resolve)
-            },
-          }
-          return chain
-        },
-      }
-    },
-  }
-  return { row, calls, client }
-}
-
 test('likes keep the three existing RPC names and arguments', async () => {
   const { fetchLikeCount, fetchLikeStatus, toggleLike } = await load()
   const count = rpcClient({ data: 12, error: null })
@@ -91,37 +57,19 @@ test('unavailable like data never replaces a visitor’s real status with an inv
   assert.equal(await fetchLikeStatus(rpc(false), 'dj', 'user'), false)
 })
 
-test('a view increments the live total, not the stale server-rendered count', async () => {
+test('a visit is counted once per page load through the database function', async () => {
   const { recordProfileView } = await load()
-  const table = viewsTable(41)
-  assert.equal(await recordProfileView(table.client, 'dj'), true)
-  assert.equal(table.row.views_count, 42)
-  assert.deepEqual(table.calls[1], ['update', { views_count: 42 }, { count: 'exact' }])
-  assert.deepEqual(table.calls[2], ['filters', ['id', 'dj'], ['views_count', 41]])
-  assert.equal(await recordProfileView(table.client, 'dj'), false, 'counted once per page load')
-  assert.equal(table.row.views_count, 42)
+  const visits = rpcClient({ data: null, error: null })
+  assert.equal(await recordProfileView(visits.client, 'dj'), true)
+  assert.equal(await recordProfileView(visits.client, 'dj'), false)
+  assert.deepEqual(visits.calls, [['record_artist_view', { artist_uuid: 'dj' }]])
 })
 
-test('a concurrent visit is retried instead of being overwritten; null starts at one', async () => {
-  const { recordProfileView } = await load()
-  let raced = false
-  const table = viewsTable(10, { beforeWrite: row => { if (!raced) { raced = true; row.views_count = 11 } } })
-  assert.equal(await recordProfileView(table.client, 'dj'), true)
-  assert.equal(table.row.views_count, 12)
-  const fresh = await load()
-  const empty = viewsTable(null)
-  assert.equal(await fresh.recordProfileView(empty.client, 'dj'), true)
-  assert.equal(empty.row.views_count, 1)
-})
-
-test('read-only rows, network errors and a missing client end quietly without loops', async () => {
-  const { recordProfileView } = await load()
-  const denied = viewsTable(5, { writable: false })
-  assert.equal(await recordProfileView(denied.client, 'dj'), false)
-  assert.equal(denied.row.views_count, 5)
-  assert.equal(denied.calls.filter(([step]) => step === 'update').length, 1)
-  const throwing = { from: () => { throw new TypeError('Failed to fetch') } }
-  assert.equal(await (await load()).recordProfileView(throwing, 'dj'), false)
+test('a refused, failed or missing client ends quietly', async () => {
+  const denied = rpcClient({ data: null, error: { code: '42501' } })
+  assert.equal(await (await load()).recordProfileView(denied.client, 'dj'), false)
+  const offline = rpcClient(() => { throw new TypeError('Failed to fetch') })
+  assert.equal(await (await load()).recordProfileView(offline.client, 'dj'), false)
   assert.equal(await (await load()).recordProfileView(null, 'dj'), false)
 })
 

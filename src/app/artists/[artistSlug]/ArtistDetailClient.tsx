@@ -125,24 +125,6 @@ export default function ArtistDetailClient({ initialArtist: artist, related }: P
     .filter(([platform, url]) => ['instagram', 'soundcloud'].includes(platform) &&
       typeof url === 'string' && /^https?:\/\//i.test(url))
 
-  const bookingMailto = (() => {
-    const subject = encodeURIComponent(`DJ booking request - ${artist?.name ?? 'artist'}`)
-    const genres = Array.isArray(artist?.genre) && artist?.genre.length > 0 ? artist?.genre.join(', ') : 'open'
-    const location = artist?.location ? ` (${artist.location})` : ''
-    const body = encodeURIComponent(
-      [
-        `artist: ${artist?.name ?? ''}${location}`,
-        `genre / vibe: ${genres}`,
-        '',
-        'event date:',
-        'venue / city:',
-        'set time (warmup / peak / closing):',
-        'budget:',
-        'notes:',
-      ].join('\n')
-    )
-    return `mailto:info@originsradio.com?subject=${subject}&body=${body}`
-  })()
 
   // Count the visit against the live total, never the server-rendered snapshot.
   useEffect(() => { void recordProfileView(publicCatalogue, artist.id) }, [artist.id])
@@ -387,12 +369,12 @@ export default function ArtistDetailClient({ initialArtist: artist, related }: P
                         transition={{ duration: 0.15, delay: 0.05, ease: "easeOut" }}
                         className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mb-8"
                       >
-                        <a
-                          href={bookingMailto}
+                        <Link
+                          href={`/booking?lang=en&artist=${encodeURIComponent(artist.slug)}`} prefetch={false}
                           className={`inline-flex items-center justify-center px-7 py-3 rounded-full font-semibold transition-colors ${tone.book}`}
                         >
                           book this DJ
-                        </a>
+                        </Link>
                         <Link href="/artists#booking" prefetch={false}
                           className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-white/5 border border-white/15 text-white font-semibold hover:bg-white/10 transition-colors">
                           browse by genre
