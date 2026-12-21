@@ -24,11 +24,12 @@ Open http://localhost:3000. Fill in your own public Supabase settings in `.env.l
 | `NEXT_PUBLIC_AUDIO_PROXY_ORIGIN` | Optional Cloudflare audio proxy for CORS/Range support |
 | `NEXT_PUBLIC_BASE_PATH` | Optional application subdirectory |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only privileged operations; never use a `NEXT_PUBLIC_` prefix |
-| `RESEND_API_KEY` | Server-only email delivery for Open Spectrum applications |
+| `RESEND_API_KEY` | Server-only email delivery for Open Spectrum applications and booking requests |
+| `MEDIA_ADMIN_USER_IDS` | Server-only, comma-separated Supabase user ids allowed into the admin pages |
 
 Keep secrets in local environment files or deployment settings. Do not commit credentials. Legacy `VITE_` names are not consumed by this Next.js application.
 
-The existing admin interface and database policies need a separate authorization review; the client-side admin gate is not an authorization boundary. See the maintenance report for observed findings.
+Admin accounts are checked on the server and by RLS (`public.is_admin()`). The page guard only decides what to show. Release order and open points: `docs/admin-booking-2026-12-22.md`.
 
 ## Checks
 

@@ -114,12 +114,8 @@ export default function AdminUploadsPage() {
       }
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
-      if (process.env.NEXT_PUBLIC_MEDIA_ORIGIN && (!session || session.user.is_anonymous)) {
+      if (!session || session.user.is_anonymous) {
         throw new Error('Sign in with your admin account before uploading.');
-      }
-      if (!session) {
-        const { error: signInError } = await supabase.auth.signInAnonymously();
-        if (signInError) throw signInError;
       }
       // Ensure waveforms bucket exists and is public
       // Buckets should be provisioned in Supabase; avoid runtime create/update to prevent 400s
@@ -301,13 +297,6 @@ export default function AdminUploadsPage() {
               Upload audio recordings and their waveform previews
             </p>
           </div>
-
-          {process.env.NEXT_PUBLIC_MEDIA_ORIGIN && (
-            <p className="text-center text-sm text-gray-300 mb-6">
-              Admin sign-in is required to upload.{' '}
-              <Link href="/artist/login?next=/uploads" className="text-cyan-300 underline">Sign in</Link>
-            </p>
-          )}
 
           {/* Waveform Generator */}
           <WaveformGenerator />

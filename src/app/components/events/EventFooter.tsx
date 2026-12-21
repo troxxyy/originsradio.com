@@ -49,6 +49,9 @@ const EventFooter = () => {
                 <Radio className="h-4 w-4" />
                 Artists
               </Link>
+              <Link prefetch={false} href="/booking?lang=en" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
+                Booking
+              </Link>
               <Link prefetch={false} href="/about" onClick={() => trigger('light')} className="text-sm sm:text-base text-white/80 hover:text-white transition-colors duration-200 py-1">
                 About Us
               </Link>

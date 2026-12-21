@@ -15,6 +15,7 @@ The public pages below are the sources for names, biographies, published article
 - [Artists](${SITE_URL}/artists): Public DJ profiles, genres, biographies and sets.
 - [Events](${SITE_URL}/events): Event information and archives; check each page for its status and dates.
 - [Blog](${SITE_URL}/blog): Published music and scene articles.
+- [Booking](${SITE_URL}/booking): Request an artist for a night or an Origins artist. Submitting the form does not confirm a booking.
 - [About OriginsRadio](${SITE_URL}/about): The team and community's story.
 
 ## Text catalogue

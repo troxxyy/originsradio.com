@@ -24,9 +24,7 @@ export default function TicketVerify() {
       try {
         const supabase = getSupabaseClient();
         const { data, error } = await supabase
-          .from("tickets")
-          .select("email, event_title, event_date, event_location")
-          .eq("code", code)
+          .rpc("get_ticket", { ticket_code: code })
           .single();
         if (error) throw error;
         setTicket(data as TicketRow);

@@ -1,114 +1,72 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
-import { Input } from '@/components/ui/input'
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { getSupabaseClient } from '@/lib/supabase'
 
-interface ArtistControlGuardProps {
-  children: React.ReactNode
+type State = 'checking' | 'admin' | 'signed-out' | 'not-admin' | 'not-configured' | 'error'
+
+const messages: Record<Exclude<State, 'admin'>, string> = {
+  checking: 'Checking your account…',
+  'signed-out': 'Sign in with your admin account to continue.',
+  'not-admin': 'This account is not on the admin list.',
+  'not-configured': 'Admin access is not configured on the server (MEDIA_ADMIN_USER_IDS).',
+  error: 'Could not check your account. Try again.',
 }
 
-const LOCKOUT_KEY = 'artistcontrol_lockout_until'
-const ATTEMPTS_KEY = 'artistcontrol_attempts'
-const AUTH_KEY = 'artistcontrol_authenticated'
-
-export default function ArtistControlGuard({ children }: ArtistControlGuardProps) {
-  const router = useRouter()
+// Decides what to show. The boundary itself is on the server: /api routes call
+// checkAdmin() and database writes are limited by RLS.
+export default function ArtistControlGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [authenticated, setAuthenticated] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    return localStorage.getItem(AUTH_KEY) === 'true'
-  })
-  const [now, setNow] = useState<number>(() => Date.now())
+  const [state, setState] = useState<State>('checking')
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
+  const check = useCallback(async () => {
+    const supabase = getSupabaseClient()
+    if (!supabase) return setState('not-configured')
+    try {
+      const { data } = await supabase.auth.getSession()
+      if (!data.session || data.session.user.is_anonymous) return setState('signed-out')
+      const response = await fetch('/api/admin/session', {
+        headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: 'no-store',
+      })
+      if (response.ok) return setState('admin')
+      const { reason } = await response.json()
+      setState(reason in messages ? reason : 'error')
+    } catch {
+      setState('error')
+    }
   }, [])
 
-  const lockoutUntil = useMemo<number>(() => {
-    if (typeof window === 'undefined') return 0
-    const v = localStorage.getItem(LOCKOUT_KEY)
-    return v ? parseInt(v) : 0
-  }, [now])
-
-  const remainingLockSeconds = Math.max(0, Math.ceil((lockoutUntil - now) / 1000))
-
   useEffect(() => {
-    // If locked out, send them away from secret path
-    if (remainingLockSeconds > 0 && pathname?.startsWith('/artistcontrolsecret')) {
-      router.replace('/')
-    }
-  }, [remainingLockSeconds, pathname, router])
+    void check()
+    const listener = getSupabaseClient()?.auth.onAuthStateChange(event => {
+      if (event === 'SIGNED_OUT') setState('signed-out')
+    })
+    return () => listener?.data.subscription.unsubscribe()
+  }, [check])
 
-  if (authenticated) {
-    return <>{children}</>
-  }
+  if (state === 'admin') return <>{children}</>
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-
-    const attempts = parseInt(localStorage.getItem(ATTEMPTS_KEY) || '0')
-    const lockedUntil = parseInt(localStorage.getItem(LOCKOUT_KEY) || '0')
-    const nowTs = Date.now()
-
-    if (lockedUntil && nowTs < lockedUntil) {
-      setError('Too many attempts. Try again later.')
-      return
-    }
-
-    if (password === 'cheerstoorigins') {
-      localStorage.setItem(AUTH_KEY, 'true')
-      localStorage.removeItem(ATTEMPTS_KEY)
-      localStorage.removeItem(LOCKOUT_KEY)
-      setAuthenticated(true)
-      return
-    }
-
-    const nextAttempts = attempts + 1
-    localStorage.setItem(ATTEMPTS_KEY, String(nextAttempts))
-    if (nextAttempts >= 5) {
-      // Lock for 15 minutes
-      const fifteenMinutes = 15 * 60 * 1000
-      localStorage.setItem(LOCKOUT_KEY, String(nowTs + fifteenMinutes))
-      setError('Too many wrong attempts. You are locked out for 15 minutes.')
-      router.replace('/')
-      return
-    }
-    setError(`Wrong password. ${5 - nextAttempts} tries left.`)
+  const signOut = async () => {
+    await getSupabaseClient()?.auth.signOut()
+    setState('signed-out')
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
+    <main className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-xl border border-white/10 bg-black/60 p-6 shadow-xl backdrop-blur">
-        <h1 className="text-xl font-semibold text-white mb-2">Admin Access</h1>
-        <p className="text-sm text-gray-400 mb-4">Enter the access password.</p>
-        {remainingLockSeconds > 0 ? (
-          <div className="text-red-400 text-sm mb-4">
-            Locked out. Try again in {remainingLockSeconds}s.
-          </div>
-        ) : null}
-        {error ? <div className="text-red-400 text-sm mb-3">{error}</div> : null}
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <Input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoFocus
-          />
-          <Button type="submit" className="w-full">Enter</Button>
-        </form>
-        <div className="mt-4 text-xs text-gray-500">
-          Attempts remaining: {typeof window !== 'undefined' ? Math.max(0, 5 - parseInt(localStorage.getItem(ATTEMPTS_KEY) || '0')) : 5}
-        </div>
+        <h1 className="text-xl font-semibold text-white mb-2">Origins admin</h1>
+        <p className="text-sm text-gray-300 mb-4" role="status">{messages[state]}</p>
+        {state === 'signed-out' && (
+          <Button asChild className="w-full">
+            <Link href={`/artist/login?next=${encodeURIComponent(pathname || '/artistcontrolsecret')}`}>Sign in</Link>
+          </Button>
+        )}
+        {state === 'not-admin' && <Button className="w-full" onClick={signOut}>Sign out and switch account</Button>}
+        {state === 'error' && <Button className="w-full" onClick={() => { setState('checking'); void check() }}>Try again</Button>}
       </div>
-    </div>
+    </main>
   )
 }
-
-

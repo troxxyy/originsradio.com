@@ -139,6 +139,7 @@ export default async function AnkaraMusicPage() {
               <p className="mt-5 leading-relaxed text-stone-300">
                 DJ booking talebinde tarih, şehir, mekân, müzik yönü ve düşündüğün sanatçıyı paylaş.
                 Radyo için bir mix önermek istiyorsan dinleme bağlantını, türünü ve kısa sanatçı bilgini ekle.
+                Sanatçı arıyorsan <Link href="/booking" className="text-stone-100 underline underline-offset-4">booking formunu</Link> doldur.
                 Ekibe <a href="mailto:info@originsradio.com" className="text-stone-100 underline underline-offset-4">info@originsradio.com</a> üzerinden ulaşabilirsin.
               </p>
               <Link href="/about" className={textLink}>OriginsRadio’nun hikâyesi <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>

@@ -9,7 +9,7 @@ function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const nextPath = searchParams?.get('next')
-  const redirectTo = nextPath && ['/uploads', '/artistcontrolsecret', '/artistcontrolsecret/artists', '/artistcontrolsecret/schedule'].includes(nextPath) ? nextPath : '/artist/dashboard'
+  const redirectTo = nextPath && ['/uploads', '/artistcontrolsecret', '/artistcontrolsecret/artists', '/artistcontrolsecret/schedule', '/artistcontrolsecret/bookings'].includes(nextPath) ? nextPath : '/artist/dashboard'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)

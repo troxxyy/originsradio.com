@@ -6,7 +6,6 @@ import PageLayout from '@/components/layout/PageLayout'
 import { isSupabaseConfigured, getSupabaseClient } from '@/lib/supabase'
 import { getArtists, getArtistById, updateArtist } from '@/data/artists-supabase'
 import { uploadAudioFile, uploadImageFile, getLinkedArtistForCurrentUser, linkCurrentUserToArtist } from '@/lib/supabase-utils'
-import { addArtist } from '@/data/artists-supabase'
 
 type Artist = Awaited<ReturnType<typeof getArtistById>>
 
@@ -31,7 +30,7 @@ export default function ArtistDashboardPage() {
   const [setAudioFile, setSetAudioFile] = useState<File | null>(null)
   const [setSubmitting, setSetSubmitting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [reviewUntilTs, setReviewUntilTs] = useState<number | null>(null)
+  const [approved, setApproved] = useState(false)
 
   // Guard: require session
   useEffect(() => {
@@ -55,10 +54,6 @@ export default function ArtistDashboardPage() {
   useEffect(() => {
     const saved = localStorage.getItem('selected_artist_id')
     setSelectedArtistId(saved)
-    if (saved) {
-      const ts = parseInt(localStorage.getItem(`review_until_${saved}`) || '0', 10)
-      setReviewUntilTs(Number.isFinite(ts) && ts > 0 ? ts : null)
-    }
     const loadArtists = async () => {
       try {
         const list = await getArtists()
@@ -71,8 +66,9 @@ export default function ArtistDashboardPage() {
       try {
         const linked = await getLinkedArtistForCurrentUser()
         if (linked) {
-          setSelectedArtistId(linked)
-          localStorage.setItem('selected_artist_id', linked)
+          setSelectedArtistId(linked.artistId)
+          localStorage.setItem('selected_artist_id', linked.artistId)
+          setApproved(linked.approved)
           setLockedByAccount(true)
         }
       } catch {
@@ -87,8 +83,6 @@ export default function ArtistDashboardPage() {
   useEffect(() => {
     const load = async () => {
       if (!selectedArtistId) return
-      const ts = parseInt(localStorage.getItem(`review_until_${selectedArtistId}`) || '0', 10)
-      setReviewUntilTs(Number.isFinite(ts) && ts > 0 ? ts : null)
       const a = await getArtistById(selectedArtistId)
       setArtist(a)
       setBio(a?.bio || '')
@@ -112,11 +106,9 @@ export default function ArtistDashboardPage() {
       localStorage.setItem('selected_artist_id', id)
       setSelectedArtistId(id)
       setLockedByAccount(true)
-      const until = Date.now() + 30 * 60 * 1000
-      localStorage.setItem(`review_until_${id}`, String(until))
-      setReviewUntilTs(until)
+      setApproved(false)
       setActiveTab('profile')
-      setMessage('Artist linked to your account')
+      setMessage('Request sent')
     } else {
       setMessage('Could not link artist. You may already be linked.')
     }
@@ -129,60 +121,9 @@ export default function ArtistDashboardPage() {
     setArtist(null)
   }
 
-  // Create new artist flow
-  const [showCreate, setShowCreate] = useState(false)
-  const [createName, setCreateName] = useState('')
-  const [createLocation, setCreateLocation] = useState('')
-  const [createBusy, setCreateBusy] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
-
-  const handleCreateArtist = async () => {
-    if (!createName.trim()) {
-      setCreateError('Name is required')
-      return
-    }
-    setCreateBusy(true)
-    setCreateError(null)
-    try {
-      const inserted = await addArtist({
-        name: createName.trim(),
-        location: createLocation.trim() || null,
-      } as any)
-      if (!inserted) {
-        setCreateError('Failed to create artist')
-        setCreateBusy(false)
-        return
-      }
-      const ok = await linkCurrentUserToArtist(inserted.id)
-      if (!ok) {
-        setCreateError('Artist created but failed to link account')
-        setCreateBusy(false)
-        return
-      }
-      localStorage.setItem('selected_artist_id', inserted.id)
-      setSelectedArtistId(inserted.id)
-      setLockedByAccount(true)
-      const until = Date.now() + 30 * 60 * 1000
-      localStorage.setItem(`review_until_${inserted.id}`, String(until))
-      setReviewUntilTs(until)
-      setActiveTab('profile')
-      setMessage('Artist created and linked to your account')
-      setShowCreate(false)
-      setCreateName('')
-      setCreateLocation('')
-      // refresh list
-      const list = await getArtists()
-      setArtists(list)
-    } catch (e) {
-      setCreateError('Unexpected error creating artist')
-    } finally {
-      setCreateBusy(false)
-    }
-  }
-
   const handleUpdateProfile = async () => {
     if (!selectedArtistId) return
-    if (reviewUntilTs && reviewUntilTs > Date.now()) return
+    if (!approved) return
     setMessage(null)
     const payload: any = {
       bio,
@@ -201,7 +142,7 @@ export default function ArtistDashboardPage() {
   const handleSelectImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file || !selectedArtistId) return
-    if (reviewUntilTs && reviewUntilTs > Date.now()) return
+    if (!approved) return
     setPhotoUploading(true)
     setMessage(null)
     try {
@@ -231,7 +172,7 @@ export default function ArtistDashboardPage() {
       setMessage('Please provide title and audio file')
       return
     }
-    if (reviewUntilTs && reviewUntilTs > Date.now()) return
+    if (!approved) return
     setSetSubmitting(true)
     setMessage(null)
     try {
@@ -313,9 +254,9 @@ export default function ArtistDashboardPage() {
             <button onClick={handleLogout} className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white hover:bg-white/20 transition-all">Logout</button>
           </div>
 
-          {selectedArtistId && reviewUntilTs && reviewUntilTs > Date.now() && (
+          {selectedArtistId && !approved && (
             <div className="mb-6 p-4 rounded-xl border border-cyan-400/30 bg-cyan-500/10 text-cyan-200">
-              Your profile is under review. It should be ready in 30 minutes. Until then, editing is disabled.
+              The Origins team needs to confirm that this profile is yours. Editing opens after that. Questions: info@originsradio.com
             </div>
           )}
 
@@ -323,30 +264,8 @@ export default function ArtistDashboardPage() {
             <div className="glass backdrop-blur-sm rounded-2xl border border-white/10 p-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-semibold text-white">Select your artist</h2>
-                {!lockedByAccount && (
-                  <button onClick={() => setShowCreate(v => !v)} className="px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white hover:bg-white/20 transition">
-                    {showCreate ? 'Close' : 'Create New Artist'}
-                  </button>
-                )}
               </div>
-              {showCreate && !lockedByAccount && (
-                <div className="mb-4 p-4 rounded-xl border border-white/10 bg-white/5">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className="md:col-span-1">
-                      <label htmlFor="create-name" className="block text-sm text-gray-300 mb-2">Artist Name</label>
-                      <input id="create-name" type="text" value={createName} onChange={(e) => setCreateName(e.target.value)} placeholder="Artist name" className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white/20" />
-                    </div>
-                    <div className="md:col-span-1">
-                      <label htmlFor="create-location" className="block text-sm text-gray-300 mb-2">Location (optional)</label>
-                      <input id="create-location" type="text" value={createLocation} onChange={(e) => setCreateLocation(e.target.value)} placeholder="City, Country" className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white/20" />
-                    </div>
-                    <div className="md:col-span-1 flex items-end">
-                      <button onClick={handleCreateArtist} disabled={createBusy} className="w-full px-4 py-2 bg-white text-black rounded-lg font-semibold hover:bg-gray-100 transition disabled:opacity-50">{createBusy ? 'Creating…' : 'Create & Link'}</button>
-                    </div>
-                  </div>
-                  {createError && <div className="text-sm text-red-400 mt-2">{createError}</div>}
-                </div>
-              )}
+              <p className="mb-4 text-sm text-gray-300">Not on the list? Write to <a className="underline" href="mailto:info@originsradio.com">info@originsradio.com</a> and we will add you.</p>
               <div className="mb-4">
                 <input
                   type="text"
@@ -400,25 +319,25 @@ export default function ArtistDashboardPage() {
                           <img src={artist.photo_url || '/placeholder.svg'} alt={artist.name} className="w-32 h-32 rounded-xl object-cover border border-white/10" onError={(e) => { (e.target as HTMLImageElement).src = '/placeholder.svg' }} />
                         </div>
                         <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleSelectImage} aria-label="Upload artist photo" />
-                        <button onClick={() => imageInputRef.current?.click()} disabled={photoUploading || (reviewUntilTs && reviewUntilTs > Date.now())} className="px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white hover:bg-white/20 transition disabled:opacity-50">
+                        <button onClick={() => imageInputRef.current?.click()} disabled={photoUploading || !approved} className="px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white hover:bg-white/20 transition disabled:opacity-50">
                           {photoUploading ? 'Uploading…' : 'Change Photo'}
                         </button>
                       </div>
                       <div className="md:col-span-2">
                         <div className="mb-3">
                           <label htmlFor="bio" className="block text-sm text-gray-300 mb-2">Bio</label>
-                          <textarea id="bio" rows={6} value={bio} onChange={(e) => setBio(e.target.value)} disabled={!!(reviewUntilTs && reviewUntilTs > Date.now())} className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white/20 disabled:opacity-50" />
+                          <textarea id="bio" rows={6} value={bio} onChange={(e) => setBio(e.target.value)} disabled={!approved} className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white/20 disabled:opacity-50" />
                         </div>
                         <div className="mb-3">
                           <label htmlFor="location" className="block text-sm text-gray-300 mb-2">Location</label>
-                          <input id="location" type="text" value={locationVal} onChange={(e) => setLocationVal(e.target.value)} placeholder="City, Country" disabled={!!(reviewUntilTs && reviewUntilTs > Date.now())} className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white/20 disabled:opacity-50" />
+                          <input id="location" type="text" value={locationVal} onChange={(e) => setLocationVal(e.target.value)} placeholder="City, Country" disabled={!approved} className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-white/20 disabled:opacity-50" />
                         </div>
                         <div className="mb-4">
                           <div className="block text-sm text-gray-300 mb-2">Genres</div>
                           <div className="flex flex-wrap gap-2">
                             {['House','Techno','Minimal','Drum & Bass','Hip Hop','Ambient','Electronica','Afro House','Breakbeat','Disco'].map(g => {
                               const active = genres.includes(g)
-                              const disabled = !!(reviewUntilTs && reviewUntilTs > Date.now())
+                              const disabled = !approved
                               return (
                                 <button
                                   key={g}
@@ -435,7 +354,7 @@ export default function ArtistDashboardPage() {
                             })}
                           </div>
                         </div>
-                        <button onClick={handleUpdateProfile} disabled={!!(reviewUntilTs && reviewUntilTs > Date.now())} className="px-4 py-2 bg-white text-black rounded-lg font-semibold hover:bg-gray-100 transition disabled:opacity-50">Save Profile</button>
+                        <button onClick={handleUpdateProfile} disabled={!approved} className="px-4 py-2 bg-white text-black rounded-lg font-semibold hover:bg-gray-100 transition disabled:opacity-50">Save Profile</button>
                       </div>
                     </div>
                   )}
@@ -455,7 +374,7 @@ export default function ArtistDashboardPage() {
                     </div>
                   </div>
                   <div className="mt-4">
-                    <button onClick={handleUploadSet} disabled={setSubmitting} className="px-4 py-2 bg-white text-black rounded-lg font-semibold hover:bg-gray-100 transition disabled:opacity-50">
+                    <button onClick={handleUploadSet} disabled={setSubmitting || !approved} className="px-4 py-2 bg-white text-black rounded-lg font-semibold hover:bg-gray-100 transition disabled:opacity-50">
                       {setSubmitting ? 'Uploading…' : 'Upload Set'}
                     </button>
                   </div>

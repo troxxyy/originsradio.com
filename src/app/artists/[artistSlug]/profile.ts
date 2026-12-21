@@ -45,29 +45,16 @@ export async function toggleLike(client: Client, artistId: string, userId: strin
 // back-and-forth navigation between profiles.
 const recorded = new Set<string>()
 
-// The schema has no increment RPC, so write with compare-and-set: the update
-// only applies while views_count still equals the value just read. A stale SSR
-// count, or a concurrent visit, can therefore never overwrite a newer total.
-// If a re-read shows no change, the row is not writable for this role (RLS),
-// so stop instead of looping.
-export async function recordProfileView(client: Client, artistId: string, attempts = 3): Promise<boolean> {
+// The database adds one, so a visitor can never write a view count or any
+// other artist field directly.
+export async function recordProfileView(client: Client, artistId: string): Promise<boolean> {
   if (!client || !artistId || recorded.has(artistId)) return false
   recorded.add(artistId)
-  let previous: number | null | undefined
   try {
-    for (let attempt = 0; attempt < attempts; attempt++) {
-      const { data, error } = await client.from('artists').select('views_count').eq('id', artistId).maybeSingle()
-      if (error || !data) return false
-      const current = (data as { views_count: number | null }).views_count
-      if (attempt > 0 && current === previous) return false
-      previous = current
-      const update = client.from('artists').update({ views_count: (current ?? 0) + 1 }, { count: 'exact' }).eq('id', artistId)
-      const { error: writeError, count } = await (current == null ? update.is('views_count', null) : update.eq('views_count', current))
-      if (writeError) return false
-      if (count) return true
-    }
+    const { error } = await client.rpc('record_artist_view', { artist_uuid: artistId })
+    return !error
   } catch {
     // Offline or blocked requests must never affect the profile.
+    return false
   }
-  return false
 }

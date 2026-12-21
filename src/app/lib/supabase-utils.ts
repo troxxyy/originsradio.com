@@ -333,16 +333,6 @@ export const createSet = async (set: Database['public']['Tables']['sets']['Inser
   }
 
   const supabase = getSupabaseClient()
-  // Ensure we have at least anonymous session to satisfy authenticated policies
-  try {
-    const { data: sessionData } = await supabase.auth.getSession()
-    if (!sessionData.session) {
-      await supabase.auth.signInAnonymously()
-    }
-  } catch (authErr) {
-    // eslint-disable-next-line no-console
-    console.error('Auth error before creating set:', authErr)
-  }
   const { data, error } = await supabase
     .from('sets')
     .insert(set)
@@ -927,7 +917,7 @@ export interface ArtistAccountRow {
   created_at: string
 }
 
-export const getLinkedArtistForCurrentUser = async (): Promise<string | null> => {
+export const getLinkedArtistForCurrentUser = async (): Promise<{ artistId: string; approved: boolean } | null> => {
   if (!isSupabaseConfigured()) return null
   const supabase = getSupabaseClient()
   const { data: session } = await supabase.auth.getSession()
@@ -935,11 +925,11 @@ export const getLinkedArtistForCurrentUser = async (): Promise<string | null> =>
   if (!userId) return null
   const { data, error } = await supabase
     .from('artist_accounts')
-    .select('artist_id')
+    .select('artist_id, approved_at')
     .eq('user_id', userId)
     .maybeSingle()
-  if (error) return null
-  return (data as any)?.artist_id || null
+  if (error || !data) return null
+  return { artistId: data.artist_id, approved: !!data.approved_at }
 }
 
 export const linkCurrentUserToArtist = async (artistId: string): Promise<boolean> => {
