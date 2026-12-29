@@ -33,7 +33,7 @@ export default function AdminMediaSession() {
       ) : (
         <>
           Sign in with your admin account to upload artist photos and blog images.{' '}
-          <Link href="/artist/login?next=/artistcontrolsecret/artists" className="text-cyan-300 underline">Sign in</Link>
+          <Link href="/artist/admin-login?next=/artistcontrolsecret/artists" className="text-cyan-300 underline">Sign in</Link>
         </>
       )}
     </div>
