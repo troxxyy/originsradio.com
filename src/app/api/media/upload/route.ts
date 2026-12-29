@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { validateMediaUpload } from '@/lib/media-upload-policy'
+import { allowedAdminIds, combinedAdminIds, isAuthorizedAdmin } from '@/lib/admin-auth-policy'
 import { publicMediaUrl } from '@/lib/media-url'
 
 export const runtime = 'nodejs'
@@ -13,13 +14,13 @@ export async function POST(request: Request) {
   const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_ANON_KEY: anon,
     R2_ACCOUNT_ID: account, R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKeyId,
     R2_SECRET_ACCESS_KEY: secretAccessKey, NEXT_PUBLIC_MEDIA_ORIGIN: mediaOrigin } = process.env
-  const admins = (process.env.MEDIA_ADMIN_USER_IDS || '').split(',').map(id => id.trim()).filter(Boolean)
-  if (!url || !anon || !account || !bucket || !accessKeyId || !secretAccessKey || !mediaOrigin || !admins.length) {
+  const admins = combinedAdminIds(process.env.MEDIA_ADMIN_USER_IDS, process.env.ORIGINS_ADMIN_USER_IDS)
+  if (!url || !anon || !account || !bucket || !accessKeyId || !secretAccessKey || !mediaOrigin || !allowedAdminIds(admins).size) {
     return reply({ error: 'Media uploads are not configured.' }, 503)
   }
   const client = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data, error } = await client.auth.getUser(token)
-  if (error || !data.user || data.user.is_anonymous || !admins.includes(data.user.id)) {
+  if (error || !isAuthorizedAdmin(data.user, admins)) {
     return reply({ error: 'Only an authorized admin can upload media.' }, 403)
   }
   let file

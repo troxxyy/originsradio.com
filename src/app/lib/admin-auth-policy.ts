@@ -7,6 +7,11 @@ export function allowedAdminIds(value: string | undefined): Set<string> {
   return new Set((value ?? '').split(',').map(id => id.trim()).filter(Boolean))
 }
 
+/** Preserve existing media admin access while allowing separately managed panel admins. */
+export function combinedAdminIds(mediaIds: string | undefined, panelIds: string | undefined): string {
+  return [mediaIds, panelIds].filter(Boolean).join(',')
+}
+
 export function isAuthorizedAdmin(user: AdminIdentity | null, configuredIds: string | undefined): boolean {
   return Boolean(user && user.is_anonymous === false && allowedAdminIds(configuredIds).has(user.id))
 }

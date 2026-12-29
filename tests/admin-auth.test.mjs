@@ -5,7 +5,7 @@ import ts from 'typescript'
 
 const source = await readFile(new URL('../src/app/lib/admin-auth-policy.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
-const { allowedAdminIds, isAuthorizedAdmin, adminReturnPath, isAdminSameOrigin, verifyAdmin } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'))
+const { allowedAdminIds, combinedAdminIds, isAuthorizedAdmin, adminReturnPath, isAdminSameOrigin, verifyAdmin } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'))
 
 const admin = { id: 'admin-id', email: 'admin@example.invalid', is_anonymous: false }
 const ordinary = { id: 'ordinary-id', email: 'ordinary@example.invalid', is_anonymous: false }
@@ -54,4 +54,13 @@ test('admin session mutations require the browser-visible origin and HTTPS in pr
   assert.equal(isAdminSameOrigin('https://originsradio.com:444', 'originsradio.com', true), false)
   assert.equal(isAdminSameOrigin('null', 'originsradio.com', true), false)
   assert.equal(isAdminSameOrigin(null, 'originsradio.com', true), false)
+})
+
+test('separate panel admin allowlist preserves legacy authorized users', () => {
+  const value = combinedAdminIds('legacy-admin', 'new-admin')
+  assert.equal(isAuthorizedAdmin({ id: 'legacy-admin', is_anonymous: false }, value), true)
+  assert.equal(isAuthorizedAdmin({ id: 'new-admin', is_anonymous: false }, value), true)
+  assert.equal(isAuthorizedAdmin({ id: 'unrelated-admin', is_anonymous: false }, value), false)
+  assert.equal(combinedAdminIds(undefined, 'new-admin'), 'new-admin')
+  assert.equal(combinedAdminIds(undefined, undefined), '')
 })
