@@ -5,7 +5,7 @@ import ts from 'typescript'
 
 const source = await readFile(new URL('../src/app/lib/admin-auth-policy.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
-const { allowedAdminIds, isAuthorizedAdmin, adminReturnPath, verifyAdmin } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'))
+const { allowedAdminIds, isAuthorizedAdmin, adminReturnPath, isAdminSameOrigin, verifyAdmin } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'))
 
 const admin = { id: 'admin-id', email: 'admin@example.invalid', is_anonymous: false }
 const ordinary = { id: 'ordinary-id', email: 'ordinary@example.invalid', is_anonymous: false }
@@ -43,4 +43,15 @@ test('post-login redirects are limited to known admin pages', () => {
   for (const value of [null, '', '/', '//external.example', 'https://external.example', '/artistcontrolsecret/schedule?x=1']) {
     assert.equal(adminReturnPath(value), '/artistcontrolsecret/artists')
   }
+})
+
+test('admin session mutations require the browser-visible origin and HTTPS in production', () => {
+  assert.equal(isAdminSameOrigin('https://originsradio.com', 'originsradio.com', true), true)
+  assert.equal(isAdminSameOrigin('https://preview.example', 'preview.example', true), true)
+  assert.equal(isAdminSameOrigin('http://127.0.0.1:18764', '127.0.0.1:18764', false), true)
+  assert.equal(isAdminSameOrigin('http://originsradio.com', 'originsradio.com', true), false)
+  assert.equal(isAdminSameOrigin('https://foreign.example', 'originsradio.com', true), false)
+  assert.equal(isAdminSameOrigin('https://originsradio.com:444', 'originsradio.com', true), false)
+  assert.equal(isAdminSameOrigin('null', 'originsradio.com', true), false)
+  assert.equal(isAdminSameOrigin(null, 'originsradio.com', true), false)
 })

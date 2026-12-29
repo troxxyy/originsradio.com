@@ -15,6 +15,18 @@ export function adminReturnPath(value: string | null | undefined): string {
   return value === '/artistcontrolsecret/schedule' ? value : '/artistcontrolsecret/artists'
 }
 
+/** Compare against the browser-visible Host, not an internal framework URL. */
+export function isAdminSameOrigin(origin: string | null, host: string | null, production: boolean): boolean {
+  if (!origin || !host) return false
+  try {
+    const url = new URL(origin)
+    return origin === url.origin && url.host === host.toLowerCase() &&
+      (url.protocol === 'https:' || (!production && url.protocol === 'http:'))
+  } catch {
+    return false
+  }
+}
+
 export async function verifyAdmin(
   token: string | undefined,
   configuredIds: string | undefined,

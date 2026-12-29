@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyAdminAccessToken } from '@/lib/admin-auth'
-import { ADMIN_SESSION_COOKIE, ADMIN_SESSION_SECONDS } from '@/lib/admin-auth-policy'
+import { ADMIN_SESSION_COOKIE, ADMIN_SESSION_SECONDS, isAdminSameOrigin } from '@/lib/admin-auth-policy'
 
 export const runtime = 'nodejs'
 
@@ -10,8 +10,7 @@ const reply = (body: object, status: number) => NextResponse.json(body, {
 })
 
 function sameOrigin(request: NextRequest) {
-  const origin = request.headers.get('origin')
-  return !!origin && origin === request.nextUrl.origin
+  return isAdminSameOrigin(request.headers.get('origin'), request.headers.get('host'), process.env.NODE_ENV === 'production')
 }
 
 export async function POST(request: NextRequest) {
