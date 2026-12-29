@@ -20,6 +20,14 @@ export function artistPath(slug: string) {
   return '/artists/' + encodeURIComponent(slug)
 }
 
+// Former roster members retain their catalogue records and historical set links.
+// Keep their slugs out of the artist directory and related-artist suggestions.
+const hiddenRosterSlugs = new Set(['deniz'])
+
+function isRosterVisible(slug: string) {
+  return !!artistPath(slug) && !hiddenRosterSlugs.has(slug)
+}
+
 function searchKey(text: string) {
   return text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
     .replace(/ı/g, 'i').replace(/ø/g, 'o').replace(/\s+/g, ' ').trim()
@@ -35,7 +43,7 @@ export function buildRoster(artists: PublicArtist[]) {
   const entries: RosterArtist[] = []
   const tags = new Map<string, { name: string; count: number }>()
   for (const artist of artists) {
-    if (!artistPath(artist.slug)) continue
+    if (!isRosterVisible(artist.slug)) continue
     const { id, name, slug, photo_url, location, featured } = artist
     const genre: string[] = []
     for (const label of artist.genre || []) {
@@ -91,7 +99,7 @@ export function relatedArtists(artist: PublicArtist, artists: PublicArtist[]) {
   const tags = new Set((artist.genre || []).filter(Boolean).map(genreKey))
   if (!tags.size) return []
   return artists.flatMap(other => {
-    if (other.id === artist.id || !artistPath(other.slug)) return []
+    if (other.id === artist.id || !isRosterVisible(other.slug)) return []
     const shared = new Map<string, string>()
     for (const tag of other.genre || []) {
       if (tag?.trim() && tags.has(genreKey(tag))) shared.set(genreKey(tag), tag.trim())

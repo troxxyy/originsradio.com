@@ -9,7 +9,7 @@ const { artistPath, buildRoster, filterRoster, readRosterFilters, relatedArtists
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 const { entries, genres } = buildRoster([
-  { id: '1', name: 'Deniz Şener', slug: 'deniz', genre: ['House', ' house ', 'Tech House'], featured: true,
+  { id: '1', name: 'Deniz Şener', slug: 'deniz-test', genre: ['House', ' house ', 'Tech House'], featured: true,
     location: 'İzmir', bio: 'İlk albüm, Kıyı', social_links: {}, views_count: 500 },
   { id: '2', name: 'ØMER FLUX', slug: 'omer-flux', genre: [' house ', 'Drum & Bass'], featured: false },
   { id: '3', name: 'OMER FLUX', slug: 'omer-flux-1', genre: ['Tech House'], featured: true },
@@ -21,7 +21,7 @@ const ids = (params, search) => filterRoster(entries, read(params), search).map(
 
 test('profiles keep their stored slug even when names match after folding', () => {
   assert.deepEqual(entries.map(artist => artistPath(artist.slug)),
-    ['/artists/deniz', '/artists/omer-flux', '/artists/omer-flux-1', '/artists/guest'])
+    ['/artists/deniz-test', '/artists/omer-flux', '/artists/omer-flux-1', '/artists/guest'])
   assert.equal(artistPath('müzik#1'), '/artists/m%C3%BCzik%231')
   for (const slug of ['', undefined, null, '   ', '.', '..', 'a/b', 'a\\b']) assert.equal(artistPath(slug), null)
   assert.equal('social_links' in entries[0], false)
@@ -85,4 +85,18 @@ test('recommendations rank exact shared genres and never rely on a folded name',
     { slug: 'third', name: 'Guest', genres: ['Tech House'] },
   ])
   assert.deepEqual(relatedArtists(entries[3], peers), [])
+})
+
+
+test('former roster members are hidden without deleting their catalogue record', () => {
+  const former = { id: 'former', name: 'Deniz Şener', slug: 'deniz', genre: ['House', 'Tech House'], featured: true }
+  const active = { id: 'active', name: 'Active artist', slug: 'active', genre: ['House'], featured: true }
+  const catalogue = [former, active]
+  const roster = buildRoster(catalogue)
+  assert.deepEqual(roster.entries.map(a => a.slug), ['active'])
+  assert.deepEqual(roster.genres, [{ name: 'House', count: 1 }])
+  assert.deepEqual(filterRoster(roster.entries, { genre: null, resident: false, lang: 'en' }, 'Deniz'), [])
+  assert.deepEqual(relatedArtists(active, catalogue), [])
+  assert.equal(catalogue[0], former)
+  assert.equal(artistPath(former.slug), '/artists/deniz')
 })
